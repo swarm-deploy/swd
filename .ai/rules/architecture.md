@@ -8,6 +8,7 @@ alwaysApply: true
 # Client boundaries
 
 - Keep process setup and process exit in `cmd/swd`. Put command dispatch, flag parsing, help, exit codes and command tests in `internal/commands`.
+- Give each command and subcommand its own struct with its dependencies, flags, usage text and execution logic. Create a fresh instance for each invocation.
 - Use the public swarm-deploy HTTP API. Check the [API definitions](https://github.com/swarm-deploy/swarm-deploy/tree/master/api) when changing requests or responses. Keep server dependencies, Docker access and deployment logic out of the CLI.
 - Commands parse arguments and render results. Share HTTP request construction, polling and response handling between terminal and ACP callers. The server owns conversation history, tool permissions and domain validation.
 - Preserve the configured base path for all swarm-deploy API calls.

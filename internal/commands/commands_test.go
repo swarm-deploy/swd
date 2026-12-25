@@ -322,3 +322,31 @@ func TestKeyringUnavailableDuringLogin(t *testing.T) {
 	assert.Contains(t, diag, "credential store")
 	assert.NoFileExists(t, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "swd", "config.yaml"))
 }
+
+func TestCommandFlagScope(t *testing.T) {
+	// Neither help nor invalid flags should need a store or an active session.
+	a := App{}
+	for _, tt := range []struct {
+		command string
+		invalid string
+	}{
+		{"login", "--read-only"},
+		{"logout", "--provider=pomerium"},
+		{"context", "--context=lab"},
+		{"context list", "--context=lab"},
+		{"context current", "--read-only"},
+		{"context use", "--context=lab"},
+		{"assistant", "--auth=reverseProxy"},
+		{"assistant acp", "--chat=id"},
+		{"assistant acp orca", "--continue"},
+	} {
+		t.Run(tt.command, func(t *testing.T) {
+			args := strings.Fields(tt.command)
+			help, _ := invoke(t, a, 0, append(args, "--help")...)
+			require.True(t, strings.HasPrefix(help, "Usage: swd "+tt.command))
+			out, diag := invoke(t, a, 1, append(args, tt.invalid)...)
+			assert.Empty(t, out)
+			assert.Equal(t, "swd: "+help, diag)
+		})
+	}
+}
