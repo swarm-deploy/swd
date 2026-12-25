@@ -64,7 +64,7 @@ func TestACPCancelAndTerminalIsolation(t *testing.T) {
 		}
 		reply(w, b, "completed", obj{"answer": "done"})
 	})
-	invoke(t, a, 0, "assistant", "terminal")
+	invoke(t, a, 0, "assistant", "ask", "terminal")
 	p := startACP(t, a, "--context", "lab")
 	p.init(false)
 	id, other := p.newChat(), p.newChat()
@@ -89,7 +89,7 @@ func TestACPCancelAndTerminalIsolation(t *testing.T) {
 	p.result("load")
 	p.prompt("err", id, "err")
 	p.failure("err", -32603)
-	invoke(t, a, 0, "assistant", "--continue", "resume")
+	invoke(t, a, 0, "assistant", "ask", "--continue", "resume")
 	current, _ := invoke(t, a, 0, "context", "current")
 	assert.Equal(t, "lab\n", current)
 	assert.Equal(t, int32(1), cancels.Load())

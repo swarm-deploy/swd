@@ -60,7 +60,7 @@ func invoke(t *testing.T, a App, code int, args ...string) (string, string) {
 	a.out = &out
 	a.diagnostics = &diag
 	got := a.Run(t.Context(), args)
-	require.Equal(t, code, got, "%s: %s", args[0], diag.String())
+	require.Equal(t, code, got, "%v: %s", args, diag.String())
 	if code == 0 {
 		assert.Empty(t, diag.String())
 	} else {
@@ -146,7 +146,7 @@ func TestIndependentSessions(t *testing.T) {
 	a.sessions = session.NewManager(store, one.Client().Transport, authtest.NewMockBrowser(gomock.NewController(t)))
 	for _, resume := range []bool{false, true} {
 		for _, pair := range [][2]string{{"prod", "a"}, {"stage", "b"}, {"other", "c"}} {
-			args := []string{"assistant", "--read-only", "--context", pair[0]}
+			args := []string{"assistant", "ask", "--read-only", "--context", pair[0]}
 			if resume {
 				args = append(args, "--continue")
 			}
@@ -157,7 +157,7 @@ func TestIndependentSessions(t *testing.T) {
 	out, _ = invoke(t, a, 0, "context", "current")
 	assert.Equal(t, "prod\n", out)
 	invoke(t, a, 0, "context", "use", "stage")
-	invoke(t, a, 0, "assistant", "--continue", "question-b")
+	invoke(t, a, 0, "assistant", "ask", "--continue", "question-b")
 	data, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "swd", "config.yaml"))
 	require.NoError(t, err)
 	assert.NotContains(t, string(data), "PRIVATE")
@@ -202,14 +202,14 @@ func TestLoginRotationAndLogout(t *testing.T) {
 	keys, err := keyring.ListUsers("swd")
 	require.NoError(t, err)
 	assert.Len(t, keys, 2)
-	invoke(t, a, 1, "assistant", "--context", "a", "--continue", "ask")
+	invoke(t, a, 1, "assistant", "ask", "--context", "a", "--continue", "ask")
 	for range 2 {
 		invoke(t, a, 0, "logout", "--context", "a")
 	}
 	keys, err = keyring.ListUsers("swd")
 	require.NoError(t, err)
 	assert.Len(t, keys, 1)
-	_, diag = invoke(t, a, 1, "assistant", "--context", "a", "ask")
+	_, diag = invoke(t, a, 1, "assistant", "ask", "--context", "a", "ask")
 	assert.Contains(t, diag, "swd login --context a")
 	c, err = a.store.Read()
 	require.NoError(t, err)
@@ -285,12 +285,12 @@ func TestCommandOutcomes(t *testing.T) {
 	}))
 	defer s.Close()
 	a := testApp(t, s.Client().Transport, "PRIVATE-token")
-	for _, args := range [][]string{{"assistant"}, {"assistant", "--continue", "--chat", "x", "q"}, {"login", "--context", "x", s.URL}, {"login", "--context", "x", "--auth", "reverseProxy", "--provider", "unknown", s.URL}, {"context", "current"}, {"logout"}, {"assistant", "q"}} {
+	for _, args := range [][]string{{"assistant"}, {"assistant", "ask", "--continue", "--chat", "x", "q"}, {"login", "--context", "x", s.URL}, {"login", "--context", "x", "--auth", "reverseProxy", "--provider", "unknown", s.URL}, {"context", "current"}, {"logout"}, {"assistant", "ask", "q"}} {
 		invoke(t, a, 1, args...)
 	}
 	login(t, a, 0, "lab", s.URL)
-	invoke(t, a, 1, "assistant", "--chat", "active", "q")
-	invoke(t, a, 1, "assistant", "--read-only", "--chat", "write", "q")
+	invoke(t, a, 1, "assistant", "ask", "--chat", "active", "q")
+	invoke(t, a, 1, "assistant", "ask", "--read-only", "--chat", "write", "q")
 	assert.Zero(t, posts.Load())
 	for _, tt := range []struct {
 		message   string
@@ -299,13 +299,13 @@ func TestCommandOutcomes(t *testing.T) {
 	}{
 		{"cancelled", 130, "", "cancelled"}, {"blocked", 1, "Denied\n", "blocked"}, {"failed", 1, "", "failed"}, {"unauthorized", 1, "", "swd login --context lab"}, {"denied", 1, "", "403"},
 	} {
-		out, diag := invoke(t, a, tt.code, "assistant", tt.message)
+		out, diag := invoke(t, a, tt.code, "assistant", "ask", tt.message)
 		assert.Equal(t, tt.out, out)
 		assert.Contains(t, diag, tt.hint)
 	}
 	assert.Equal(t, int32(5), posts.Load())
 	keyring.MockInitWithError(errors.New("PRIVATE"))
-	_, diag := invoke(t, a, 1, "assistant", "q")
+	_, diag := invoke(t, a, 1, "assistant", "ask", "q")
 	assert.Contains(t, diag, "credential store")
 }
 
@@ -336,17 +336,61 @@ func TestCommandFlagScope(t *testing.T) {
 		{"context list", "--context=lab"},
 		{"context current", "--read-only"},
 		{"context use", "--context=lab"},
-		{"assistant", "--auth=reverseProxy"},
+		{"assistant chat", "--auth=reverseProxy"},
+		{"assistant ask", "--auth=reverseProxy"},
 		{"assistant acp", "--chat=id"},
 		{"assistant acp orca", "--continue"},
 	} {
 		t.Run(tt.command, func(t *testing.T) {
 			args := strings.Fields(tt.command)
 			help, _ := invoke(t, a, 0, append(args, "--help")...)
-			require.True(t, strings.HasPrefix(help, "Usage: swd "+tt.command))
+			require.Contains(t, help, "swd "+tt.command+" ")
 			out, diag := invoke(t, a, 1, append(args, tt.invalid)...)
 			assert.Empty(t, out)
-			assert.Equal(t, "swd: "+help, diag)
+			assert.Contains(t, diag, "swd "+tt.command+" --help")
 		})
+	}
+}
+
+func TestCommandGroups(t *testing.T) {
+	for _, tt := range []struct {
+		args     []string
+		children []string
+	}{
+		{nil, []string{"login", "logout", "context", "assistant"}},
+		{[]string{"context"}, []string{"list", "current", "use"}},
+		{[]string{"assistant", "--help"}, []string{"chat", "ask", "acp"}},
+	} {
+		out, _ := invoke(t, App{}, 0, tt.args...)
+		for _, name := range tt.children {
+			assert.Contains(t, out, name)
+		}
+	}
+}
+
+func TestInvalidArguments(t *testing.T) {
+	for _, args := range [][]string{
+		{"PRIVATE"}, {"context", "PRIVATE"}, {"context", "use"}, {"context", "use", "a", "b"},
+		{"context", "list", "extra"}, {"context", "current", "extra"}, {"logout", "extra"},
+		{"login", "https://PRIVATE"}, {"login", "--context", "lab", "one", "two"},
+		{"assistant", "chat", "PRIVATE"}, {"assistant", "ask"}, {"assistant", "ask", "  "},
+		{"assistant", "ask", "PRIVATE", "extra"}, {"assistant", "ask", "--chat=", "PRIVATE"},
+		{"assistant", "ask", "--chat", "id", "--continue", "PRIVATE"},
+		{"assistant", "--context", "lab", "ask", "--context", "other", "PRIVATE"},
+		{"assistant", "ask", "--read-only=PRIVATE", "question"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			out, diag := invoke(t, App{}, 1, args...)
+			assert.Empty(t, out)
+			assert.Contains(t, diag, "--help")
+		})
+	}
+}
+
+func TestDefaultChatRequiresTerminal(t *testing.T) {
+	for _, args := range [][]string{{"assistant"}, {"assistant", "chat"}, {"assistant", "--continue"}, {"assistant", "--chat", "id"}} {
+		out, diag := invoke(t, App{}, 1, args...)
+		assert.Empty(t, out)
+		assert.Contains(t, diag, "swd assistant ask")
 	}
 }

@@ -8,6 +8,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/stretchr/testify v1.12.1
+	github.com/urfave/cli/v3 v3.16.3
 	github.com/zalando/go-keyring v0.2.9
 	go.uber.org/mock v0.6.0
 	go.yaml.in/yaml/v3 v3.0.6

@@ -216,8 +216,8 @@ func reply(w http.ResponseWriter, b obj, status string, fields obj) {
 	_ = json.NewEncoder(w).Encode(fields)
 }
 
-func TestAssistantQuestionsNamedACP(t *testing.T) {
-	for _, args := range [][]string{{"--", "acp"}, {"acp orca"}, {"--context", "lab", "acp"}} {
+func TestAskLiteralQuestions(t *testing.T) {
+	for _, args := range [][]string{{"acp"}, {"acp orca"}, {"--context", "lab", "acp"}, {"help"}, {"--", "--help"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			a := connected(t, func(w http.ResponseWriter, r *http.Request) {
 				b := body(t, r)
@@ -226,7 +226,7 @@ func TestAssistantQuestionsNamedACP(t *testing.T) {
 				b["conversation_id"] = "new"
 				reply(w, b, "completed", obj{"answer": "one shot"})
 			})
-			out, _ := invoke(t, a, 0, append([]string{"assistant"}, args...)...)
+			out, _ := invoke(t, a, 0, append([]string{"assistant", "ask"}, args...)...)
 			assert.Equal(t, "one shot\n", out)
 		})
 	}
@@ -237,7 +237,7 @@ func TestACPCommands(t *testing.T) {
 	a := App{}
 	for _, args := range [][]string{{"assistant"}, {"assistant", "acp"}, {"assistant", "acp", "orca"}} {
 		help, _ := invoke(t, a, 0, append(args, "--help")...)
-		assert.Contains(t, help, "Usage: swd "+strings.Join(args, " "))
+		assert.Contains(t, help, "swd "+strings.Join(args, " "))
 		assert.Contains(t, help, "--read-only")
 	}
 	out, _ := invoke(t, a, 1, "acp")
@@ -245,7 +245,7 @@ func TestACPCommands(t *testing.T) {
 	for _, args := range [][]string{
 		{"text"}, {"--chat", "c"}, {"--continue"}, {"--context="}, {"agent", "stdio"},
 		{"orca"}, {"orca", "--version"}, {"orca", "login"}, {"orca", "agent"},
-		{"orca", "agent", "stdio", "extra"}, {"orca", "agent", "--plugin-dir", "stdio"},
+		{"orca", "agent", "--help", "stdio"}, {"orca", "agent", "stdio", "extra"}, {"orca", "agent", "--plugin-dir", "stdio"},
 		{"orca", "agent", "--plugin-dir", "", "stdio"},
 		{"orca", "agent", "--plugin-dir", "--always-approve", "stdio"},
 		{"orca", "agent", "--plugin-dir", "/PRIVATE", "--always-approve", "stdio"},
@@ -258,7 +258,7 @@ func TestACPCommands(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			out, diag := invoke(t, a, 1, append([]string{"assistant", "acp"}, args...)...)
 			assert.Empty(t, out)
-			assert.Contains(t, diag, "Usage: swd assistant acp")
+			assert.Contains(t, diag, "swd assistant acp")
 		})
 	}
 }

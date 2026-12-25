@@ -2,37 +2,28 @@ package commands
 
 import (
 	"context"
-	"flag"
 	"fmt"
-	"io"
+
+	"github.com/urfave/cli/v3"
 
 	"github.com/swarm-deploy/swd/internal/config"
 )
 
-type contextCommand struct{}
-
-func (contextCommand) configure(*flag.FlagSet) string {
-	return "Usage: swd context list | current | use NAME"
-}
-
-func (contextCommand) run(context.Context, []string) error {
-	return errUsage
-}
-
-type contextUseCommand struct {
-	store *config.Store
-}
-
-func (contextUseCommand) configure(*flag.FlagSet) string {
-	return "Usage: swd context use NAME\nSave the default connection."
-}
-
-func (c contextUseCommand) run(ctx context.Context, args []string) error {
-	if len(args) != 1 || args[0] == "" {
-		return errUsage
+func (a App) contextCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "context",
+		Usage: "Manage saved connections",
+		Commands: []*cli.Command{
+			{Name: "list", Usage: "List connections and mark the default with *", Action: a.listContexts},
+			{Name: "current", Usage: "Print the default connection name", Action: a.currentContext},
+			{Name: "use", Usage: "Set the default connection", ArgsUsage: "NAME", ArgValidator: oneArg, Action: a.useContext},
+		},
 	}
-	name := args[0]
-	return c.store.Update(ctx, func(cfg *config.Config) error {
+}
+
+func (a App) useContext(ctx context.Context, cmd *cli.Command) error {
+	name := cmd.Args().First()
+	return a.store.Update(ctx, func(cfg *config.Config) error {
 		if _, _, err := cfg.Resolve(name); err != nil {
 			return err
 		}
@@ -41,20 +32,8 @@ func (c contextUseCommand) run(ctx context.Context, args []string) error {
 	})
 }
 
-type contextCurrentCommand struct {
-	store *config.Store
-	out   io.Writer
-}
-
-func (contextCurrentCommand) configure(*flag.FlagSet) string {
-	return "Usage: swd context current\nPrint the default context name."
-}
-
-func (c contextCurrentCommand) run(_ context.Context, args []string) error {
-	if len(args) != 0 {
-		return errUsage
-	}
-	cfg, err := c.store.Read()
+func (a App) currentContext(_ context.Context, cmd *cli.Command) error {
+	cfg, err := a.store.Read()
 	if err != nil {
 		return err
 	}
@@ -62,24 +41,12 @@ func (c contextCurrentCommand) run(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(c.out, current)
-	return nil
+	_, err = fmt.Fprintln(cmd.Writer, current)
+	return err
 }
 
-type contextListCommand struct {
-	store *config.Store
-	out   io.Writer
-}
-
-func (contextListCommand) configure(*flag.FlagSet) string {
-	return "Usage: swd context list\nList saved installations. * marks the current context."
-}
-
-func (c contextListCommand) run(_ context.Context, args []string) error {
-	if len(args) != 0 {
-		return errUsage
-	}
-	cfg, err := c.store.Read()
+func (a App) listContexts(_ context.Context, cmd *cli.Command) error {
+	cfg, err := a.store.Read()
 	if err != nil {
 		return err
 	}
@@ -89,7 +56,9 @@ func (c contextListCommand) run(_ context.Context, args []string) error {
 		if n == cfg.Current {
 			marker = "*"
 		}
-		_, _ = fmt.Fprintf(c.out, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider)
+		if _, err := fmt.Fprintf(cmd.Writer, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider); err != nil {
+			return err
+		}
 	}
 	return nil
 }
