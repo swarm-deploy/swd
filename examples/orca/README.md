@@ -32,11 +32,17 @@ In each chat, ask “Which services are degraded?” Expand the tool calls and c
 - `/compact` reports that manual compaction is unsupported. The Assistant manages context automatically. The Orca adapter keeps this command out of the server chat.
 - `/clear` starts a fresh conversation in Orca. The previous chat stays in history. A new server chat is created when the first message arrives.
 
+## What reaches Assistant
+
+The Orca adapter removes recognized notes at the start of a prompt, even when Orca puts several in one text block. These include first-run instructions, bot mentions, recent chats, worker and item updates, reminders, fenced memory changes, automation summaries and saved history attached to a new question. A prompt containing only recognized notes or the standard bot creation request returns a local ACP error (`-32602`) without creating a server chat.
+
+Orca does not send the boundary between context and user text. The adapter stops at the first unrecognized block. Quotes later in a message, incomplete notes and updates without a reliable end marker (such as new rules, SOUL.md or a list of linked skills) can reach Assistant. Existing chats are unchanged.
+
 ## Limits and rollback
 
 - `session/new` and `session/load` require an absolute `cwd` and `mcpServers: []`. Omit `systemPrompt` and leave `additionalDirectories` empty. If Orca requires an unsupported field, record the method and field and stop.
 - The [Grok slot](https://github.com/stablyai/orca/issues/38083) may keep its name and icon. The `--version` probe fails and `x.ai/models/list` can return `-32601`. Try sending a message with the default model.
-- `swd` ignores Grok's `_meta.rules`. Before sending a prompt to Assistant, it strips Orca's leading first-run instructions and periodic reminder about unanswered questions. Quoted notes later in the message stay intact. A reply does not verify bot instructions, memory, schedules or Orca tools.
+- `swd` ignores Grok's `_meta.rules`. A reply does not verify bot instructions, memory, schedules or Orca tools.
 
 Both flows worked in Orca 1.4.323 on Linux with a local HTTPS fixture, even when Chat runtime showed “Not installed”.
 

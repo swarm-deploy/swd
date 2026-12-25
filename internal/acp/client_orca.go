@@ -34,15 +34,15 @@ func (OrcaClient) ValidLaunch(contextName string, args []string) bool {
 func (OrcaClient) preparePrompt(prompt []block) ([]block, *failure) {
 	// Orca can prepend context as separate blocks or merge it into the first text.
 	for len(prompt) > 0 && prompt[0].Type == "text" && prompt[0].Text != nil {
-		rest, ok := cutOrcaNote(*prompt[0].Text)
-		if !ok {
+		text := stripOrcaNotes(*prompt[0].Text)
+		if len(text) == len(*prompt[0].Text) {
 			break
 		}
-		if rest == "" {
-			prompt = prompt[1:]
-		} else {
-			prompt[0].Text = &rest
+		if text != "" {
+			prompt[0].Text = &text
+			break
 		}
+		prompt = prompt[1:]
 	}
 
 	// Orca sends commands as a single text block, optionally followed by instructions.
@@ -57,28 +57,4 @@ func (OrcaClient) preparePrompt(prompt []block) ([]block, *failure) {
 		break
 	}
 	return prompt, nil
-}
-
-// cutOrcaNote recognizes only complete, known prefixes. Other text is user input.
-func cutOrcaNote(text string) (string, bool) {
-	const firstRun = "<orca-first-run>"
-	const reminder = "[Orca: if you asked your owner a question in this chat "
-	switch {
-	case strings.HasPrefix(text, firstRun):
-		body, rest, ok := strings.Cut(text[len(firstRun):], "</orca-first-run>")
-		if !ok || !strings.HasPrefix(strings.TrimSpace(body), "[Orca: you are in your first run ") {
-			return "", false
-		}
-		if rest != "" && !strings.HasPrefix(rest, "\n") && !strings.HasPrefix(rest, "\r\n") {
-			return "", false
-		}
-		return strings.TrimLeft(rest, "\r\n"), true
-	case strings.HasPrefix(text, reminder):
-		// The CLI example contains nested brackets. The note occupies one line.
-		line, rest, _ := strings.Cut(text, "\n")
-		if strings.HasSuffix(strings.TrimSuffix(line, "\r"), "]") {
-			return strings.TrimLeft(rest, "\r\n"), true
-		}
-	}
-	return "", false
 }
