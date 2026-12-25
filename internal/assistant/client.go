@@ -31,6 +31,10 @@ type Summary struct {
 	ID string `json:"id"`
 	// Title is the server's display name.
 	Title string `json:"title"`
+	// UpdatedAt is the last server activity in RFC 3339 format.
+	UpdatedAt string `json:"updated_at"`
+	// ReadOnly is nil if the server did not report the mode.
+	ReadOnly *bool `json:"read_only"`
 }
 
 // Option is a possible follow-up, never an automatic confirmation.
@@ -51,6 +55,8 @@ type Selection struct {
 
 // Message is a single history entry.
 type Message struct {
+	// Sequence identifies a stored message, including a completed reply.
+	Sequence *int `json:"sequence"`
 	// Role identifies the author.
 	Role string `json:"role"`
 	// Content holds the original Markdown.
@@ -78,7 +84,9 @@ var (
 	ErrUnauthorized = errors.New("authentication required")
 	// ErrForbidden indicates a policy denial.
 	ErrForbidden = errors.New("access denied by the server (403)")
-	errInvalid   = errors.New("invalid Assistant response")
+	// ErrNotFound indicates a missing Assistant resource.
+	ErrNotFound = errors.New("Assistant returned HTTP 404")
+	errInvalid  = errors.New("invalid Assistant response")
 )
 
 // ValidID excludes path traversal and control characters from opaque IDs.
@@ -114,7 +122,7 @@ func (c *Client) History(ctx context.Context, id string) (History, error) {
 		return History{}, errInvalid
 	}
 	if h.Active != nil {
-		if !ValidID(h.Active.RequestID) {
+		if !ValidID(h.Active.RequestID) || h.Active.ID != "" && h.Active.ID != id {
 			return History{}, errInvalid
 		}
 		h.Active.ID = id
@@ -148,12 +156,17 @@ func (c *Client) request(ctx context.Context, path string, payload, result any) 
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return errors.New("Assistant request timed out")
+		}
 		return errors.New("Assistant request failed; check connectivity and TLS")
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case 401:
 		return ErrUnauthorized
+	case 404:
+		return ErrNotFound
 	case 403:
 		return ErrForbidden
 	}

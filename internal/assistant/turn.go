@@ -40,6 +40,8 @@ type Reply struct {
 	Progress string `json:"progress"`
 	// Activity is ordered by invocation start.
 	Activity []Activity `json:"activity"`
+	// AnswerSequence identifies the persisted answer when available.
+	AnswerSequence *int `json:"answer_sequence"`
 	// Answer is the final Markdown response.
 	Answer string `json:"answer"`
 	// Selection offers follow-up replies.
@@ -71,6 +73,10 @@ type request struct {
 
 // Turn describes either a new message or a resumed active request.
 type Turn struct {
+	// NewChatID optionally assigns an ID before creation. It excludes Chat.
+	NewChatID string
+	// RequestID, if set, must be echoed by the server for this message.
+	RequestID string
 	// Chat is empty for a new conversation.
 	Chat History
 	// Message must be empty when resuming an active reply.
@@ -85,6 +91,13 @@ func (c *Client) Run(ctx context.Context, turn Turn, stop <-chan struct{}, obser
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	chat := turn.Chat
+	if turn.NewChatID != "" && (!ValidID(turn.NewChatID) || chat.ID != "" || chat.Active != nil) {
+		return Reply{}, errors.New("invalid new conversation ID")
+	}
+	conversation := chat.ID
+	if conversation == "" {
+		conversation = turn.NewChatID
+	}
 	var reply Reply
 	if chat.Active != nil {
 		if turn.Message != "" {
@@ -98,15 +111,22 @@ func (c *Client) Run(ctx context.Context, turn Turn, stop <-chan struct{}, obser
 		if turn.ReadOnly && chat.ID != "" && (chat.ReadOnly == nil || !*chat.ReadOnly) {
 			return reply, ErrWritable
 		}
+		requestID := turn.RequestID
+		if requestID == "" {
+			requestID = rand.Text()
+		}
 		payload := request{
-			Conversation: chat.ID, Request: rand.Text(), Message: turn.Message,
+			Conversation: conversation, Request: requestID, Message: turn.Message,
 			ReadOnly: turn.ReadOnly && chat.ID == "", Wait: 1,
 		}
 		if err := c.request(ctx, "chat", payload, &reply); err != nil {
 			return Reply{}, err
 		}
 	}
-	if chat.ID != "" && reply.ID != "" && reply.ID != chat.ID {
+	if turn.RequestID != "" && (reply.RequestID != turn.RequestID || reply.Status == "cancelled" && reply.ID != conversation) {
+		return Reply{}, errInvalid
+	}
+	if conversation != "" && reply.ID != "" && reply.ID != conversation {
 		return Reply{}, errInvalid
 	}
 	var notice string
@@ -118,7 +138,7 @@ func (c *Client) Run(ctx context.Context, turn Turn, stop <-chan struct{}, obser
 			}
 			return reply, err
 		}
-		if (chat.ID != "" && chat.ID != reply.ID) || !ValidID(reply.ID) || !ValidID(reply.RequestID) || reply.PollAfter < 0 {
+		if (conversation != "" && conversation != reply.ID) || !ValidID(reply.ID) || !ValidID(reply.RequestID) || reply.PollAfter < 0 {
 			return Reply{}, errInvalid
 		}
 		reply.Notice = notice

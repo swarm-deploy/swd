@@ -11,9 +11,11 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 
 	"golang.org/x/term"
 
+	"github.com/swarm-deploy/swd/internal/acp"
 	"github.com/swarm-deploy/swd/internal/assistant"
 	"github.com/swarm-deploy/swd/internal/auth"
 	"github.com/swarm-deploy/swd/internal/config"
@@ -47,6 +49,7 @@ Usage: swd COMMAND [options]
   login        Connect through a browser
   logout       Remove local credentials
   context      List, select or show a connection
+  acp          Serve Assistant over ACP v1 on stdio
   assistant    Start the TUI or ask one question
 
 Use swd COMMAND --help for details.`,
@@ -56,6 +59,10 @@ Use swd COMMAND --help for details.`,
 	"context current": "Usage: swd context current\nPrint the default context name.",
 	"login":           "Usage: swd login --context NAME [--auth reverseProxy --provider pomerium HTTPS_URL]\nNew connections require all parameters. Sign in again with just the name.",
 	"logout":          "Usage: swd logout [--context NAME]\nClear local access and the last chat. Keep browser SSO and connection settings.",
+	"acp": `Usage: swd acp [--context NAME] [--read-only]
+Connect an ACP v1 client over stdin/stdout. Sign in separately with swd login.
+The selected context is fixed until exit. --read-only limits new and saved chats
+to read-only mode. This command leaves swd assistant --continue unchanged.`,
 	"assistant": `Usage: swd assistant [--context NAME] [--continue | --chat ID] [--read-only] ["question"]
 Without a question, open the interactive terminal. Use /help for commands.
 With a question, print only the answer. --continue uses this context's last chat.
@@ -95,7 +102,7 @@ func (a app) execute(ctx context.Context, args []string) error {
 	fs.SetOutput(io.Discard)
 	var name, mode, provider, id string
 	var resume, restricted bool
-	if command == "login" || command == "logout" || command == "assistant" {
+	if command == "login" || command == "logout" || command == "assistant" || command == "acp" {
 		fs.StringVar(&name, "context", "", "connection")
 	}
 	if command == "login" {
@@ -105,6 +112,8 @@ func (a app) execute(ctx context.Context, args []string) error {
 	if command == "assistant" {
 		fs.StringVar(&id, "chat", "", "conversation ID")
 		fs.BoolVar(&resume, "continue", false, "open last conversation")
+	}
+	if command == "assistant" || command == "acp" {
 		fs.BoolVar(&restricted, "read-only", false, "require read-only access")
 	}
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -159,6 +168,15 @@ func (a app) execute(ctx context.Context, args []string) error {
 			}
 			fmt.Fprintf(a.out, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider)
 		}
+	case "acp":
+		cwd, err := os.Getwd()
+		if err != nil {
+			return errors.New("cannot determine working directory")
+		}
+		s, openErr := a.sessions.Open(name)
+		ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		return acp.Serve(ctx, a.in, a.out, cwd, restricted, s, openErr)
 	case "assistant":
 		return a.assistant(ctx, name, id, resume, restricted, fs.Arg(0), fs.NArg() == 1)
 	default:
