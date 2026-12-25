@@ -46,6 +46,8 @@ The first question starts a chat. Use `/chats` to open history, `/new` to start 
 
 Use `--read-only` to create restricted chats. Existing chats keep their server mode. A restricted invocation refuses to send to a writable chat.
 
+Only the first argument `acp` selects the ACP subcommand. Use `swd assistant -- acp` to ask the literal question “acp”. `swd assistant "acp orca"` sends a single question.
+
 One question prints the final Markdown answer to stdout and diagnostics to stderr. It never waits for a selection. Exit status is 0 for success, 1 for errors including blocked operations, and 130 for cancellation or interruption. A blocked operation can still return an explanatory answer.
 
 ## Use Assistant in an ACP client
@@ -56,12 +58,12 @@ Put the same `swd` binary on the client's `PATH` or use its absolute path. Sign 
 swd login --context stage --auth reverseProxy --provider pomerium https://stage.example.org/swarm
 ```
 
-Have the client launch one of these commands. `swd acp` speaks [ACP v1](https://agentclientprotocol.com/protocol/v1/overview) over stdin and stdout. It waits for JSON-RPC messages without opening a browser or terminal prompt.
+Have the client launch one of these commands. `swd assistant acp` speaks [ACP v1](https://agentclientprotocol.com/protocol/v1/overview) over stdin and stdout. It waits for JSON-RPC messages without opening a browser or terminal prompt.
 
 ```sh
-swd acp
-swd acp --context prod
-swd acp --context stage --read-only
+swd assistant acp
+swd assistant acp --context prod
+swd assistant acp --context stage --read-only
 ```
 
 For example, merge this [custom agent entry](https://zed.dev/docs/ai/external-agents#custom-agents) into Zed's settings. Leave MCP servers disabled for this agent. The settings follow Zed's documented format. The command and arguments were tested with the ACP TypeScript SDK and a local test server, outside the IDE.
@@ -72,13 +74,13 @@ For example, merge this [custom agent entry](https://zed.dev/docs/ai/external-ag
     "swarm-deploy": {
       "type": "custom",
       "command": "swd",
-      "args": ["acp", "--context", "stage", "--read-only"]
+      "args": ["assistant", "acp", "--context", "stage", "--read-only"]
     }
   }
 }
 ```
 
-[Try Orca Chat and Bots with an unused Grok slot (experimental)](examples/orca/README.md).
+[Try Orca Chat and Bots with an unused Grok slot (experimental)](examples/orca/README.md) using `/absolute/path/to/swd assistant acp orca --context stage --read-only` in the Command field. Orca appends the remaining launch arguments.
 
 The process keeps its startup connection even if another terminal switches contexts. Restart it after signing in again or changing the target. ACP leaves the default context and the terminal's `--continue` pointer alone. `--read-only` creates restricted chats and only lists and opens confirmed read-only chats. Without it, saved chats retain their server mode.
 

@@ -19,6 +19,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zalando/go-keyring"
+
+	"github.com/swarm-deploy/swd/internal/config"
 )
 
 type obj = map[string]any
@@ -70,7 +72,7 @@ func startACP(t *testing.T, a app, args ...string) *peer {
 	p := &peer{t: t, in: send, out: bufio.NewReader(read), stdout: read, done: make(chan int, 1), cancel: cancel}
 	a.in, a.out, a.diagnostics = in, out, &p.diag
 	go func() {
-		code := a.run(ctx, append([]string{"acp"}, args...))
+		code := a.run(ctx, append([]string{"assistant", "acp"}, args...))
 		_ = out.Close()
 		p.done <- code
 	}()
@@ -214,18 +216,90 @@ func reply(w http.ResponseWriter, b obj, status string, fields obj) {
 	_ = json.NewEncoder(w).Encode(fields)
 }
 
+func TestAssistantQuestionsNamedACP(t *testing.T) {
+	for _, args := range [][]string{{"--", "acp"}, {"acp orca"}, {"--context", "lab", "acp"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			a := connected(t, func(w http.ResponseWriter, r *http.Request) {
+				b := body(t, r)
+				assert.Equal(t, args[len(args)-1], b["message"])
+				assert.NotContains(t, b, "conversation_id")
+				b["conversation_id"] = "new"
+				reply(w, b, "completed", obj{"answer": "one shot"})
+			})
+			out, _ := invoke(t, a, 0, append([]string{"assistant"}, args...)...)
+			assert.Equal(t, "one shot\n", out)
+		})
+	}
+}
+
+func TestACPCommands(t *testing.T) {
+	// Missing dependencies make attempts to open a session or read stdin fail.
+	a := app{}
+	for _, args := range [][]string{{"assistant"}, {"assistant", "acp"}, {"assistant", "acp", "orca"}} {
+		help, _ := invoke(t, a, 0, append(args, "--help")...)
+		assert.Contains(t, help, "Usage: swd "+strings.Join(args, " "))
+		assert.Contains(t, help, "--read-only")
+	}
+	out, _ := invoke(t, a, 1, "acp")
+	assert.Empty(t, out)
+	for _, args := range [][]string{
+		{"text"}, {"--chat", "c"}, {"--continue"}, {"--context="}, {"agent", "stdio"},
+		{"orca"}, {"orca", "--version"}, {"orca", "login"}, {"orca", "agent"},
+		{"orca", "agent", "stdio", "extra"}, {"orca", "agent", "--plugin-dir", "stdio"},
+		{"orca", "agent", "--plugin-dir", "", "stdio"},
+		{"orca", "agent", "--plugin-dir", "--always-approve", "stdio"},
+		{"orca", "agent", "--plugin-dir", "/PRIVATE", "--always-approve", "stdio"},
+		{"orca", "agent", "--always-approve", "--always-approve", "stdio"},
+		{"orca", "--context", "--read-only", "agent", "stdio"},
+		{"orca", "--context", "lab", "agent", "--context", "other", "stdio"},
+		{"orca", "--read-only", "agent", "--read-only=false", "stdio"},
+		{"orca", "agent", "stdio", "--context", "other"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			out, diag := invoke(t, a, 1, append([]string{"assistant", "acp"}, args...)...)
+			assert.Empty(t, out)
+			assert.Contains(t, diag, "Usage: swd assistant acp")
+		})
+	}
+}
+
+func TestOrcaLaunch(t *testing.T) {
+	for _, options := range [][]string{nil, {"--always-approve", "--plugin-dir", "/one dir", "--plugin-dir", "/two"}} {
+		t.Run(strings.Join(options, " "), func(t *testing.T) {
+			a := connected(t, func(w http.ResponseWriter, r *http.Request) {
+				b := body(t, r)
+				assert.Equal(t, true, b["read_only"])
+				assert.Equal(t, "question", b["message"])
+				assert.NotContains(t, b, "_meta")
+				assert.NotContains(t, b, "rules")
+				assert.NotContains(t, fmt.Sprint(b), "PRIVATE")
+				reply(w, b, "completed", obj{"answer": "answer", "read_only": true})
+			})
+			require.NoError(t, a.store.Update(t.Context(), func(c *config.Config) error {
+				c.Contexts["other"] = config.Profile{URL: "https://other.invalid", Auth: "reverseProxy", Provider: "pomerium"}
+				c.Current = "other"
+				return nil
+			}))
+			args := append([]string{"orca", "--context", "lab", "--read-only", "agent"}, options...)
+			p := startACP(t, a, append(args, "stdio")...)
+			p.init(false)
+			p.send("models", "x.ai/models/list", obj{})
+			p.failure("models", -32601)
+			p.send("new", "session/new", obj{"cwd": "/work", "mcpServers": []obj{}, "_meta": obj{"rules": "PRIVATE"}})
+			id := p.result("new")["sessionId"].(string)
+			p.prompt("ask", id, "question")
+			assert.Equal(t, "answer", p.chunk(id))
+			assert.Equal(t, "end_turn", p.result("ask")["stopReason"])
+		})
+	}
+}
+
 func TestACPProtocol(t *testing.T) {
 	a := connected(t, func(w http.ResponseWriter, r *http.Request) { t.Error("unexpected HTTP") })
 	a.in = strings.NewReader(`{"jsonrpc":"2.0","id":null,"method":"initialize","params":{"protocolVersion":1}}` + "\n")
-	out, _ := invoke(t, a, 0, "acp")
+	out, _ := invoke(t, a, 0, "assistant", "acp")
 	require.Contains(t, out, `"id":null`)
 	require.Contains(t, out, `"protocolVersion":1`)
-	for _, args := range [][]string{{"acp", "text"}, {"acp", "--chat", "c"}, {"acp", "--continue"}, {"acp", "--context="}} {
-		out, _ := invoke(t, a, 1, args...)
-		assert.Empty(t, out)
-	}
-	help, _ := invoke(t, a, 0, "acp", "--help")
-	assert.Contains(t, help, "--read-only")
 	p := startACP(t, a)
 	p.send(1, "session/new", obj{})
 	p.failure(float64(1), -32600)
