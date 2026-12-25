@@ -1,0 +1,30 @@
+#!/bin/sh
+
+# Set the absolute path to your built swd and an existing test context.
+swd='/absolute/path/to/swd'
+context='stage'
+
+unsupported() {
+    echo 'swd-orca: expected agent [--always-approve] [--plugin-dir DIR]... stdio' >&2
+    exit 2
+}
+
+[ "${1-}" = agent ] || unsupported
+shift
+if [ "${1-}" = --always-approve ]; then
+    shift
+fi
+while [ "${1-}" = --plugin-dir ]; do
+    case ${2-} in
+        ''|-*) unsupported ;;
+    esac
+    shift 2
+done
+[ "$#" -eq 1 ] && [ "$1" = stdio ] || unsupported
+
+case $swd in
+    /*) ;;
+    *) echo 'swd-orca: set an absolute path to swd' >&2; exit 2 ;;
+esac
+[ -n "$context" ] || { echo 'swd-orca: set a test context' >&2; exit 2; }
+exec "$swd" acp --context "$context" --read-only

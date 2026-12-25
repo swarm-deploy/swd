@@ -78,6 +78,8 @@ For example, merge this [custom agent entry](https://zed.dev/docs/ai/external-ag
 }
 ```
 
+[Try Orca Chat and Bots with an unused Grok slot (experimental)](examples/orca/README.md).
+
 The process keeps its startup connection even if another terminal switches contexts. Restart it after signing in again or changing the target. ACP leaves the default context and the terminal's `--continue` pointer alone. `--read-only` creates restricted chats and only lists and opens confirmed read-only chats. Without it, saved chats retain their server mode.
 
 **Check the connection**
