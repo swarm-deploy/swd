@@ -1,6 +1,6 @@
 # swd
 
-Use swarm-deploy Assistant from a terminal or a script. Build on macOS or Linux with Go 1.27.5 or later.
+Use swarm-deploy Assistant from a terminal, a script or an ACP client. Build on macOS or Linux with Go 1.27.5 or later.
 
 ```sh
 go build -o swd ./cmd/swd
@@ -46,7 +46,53 @@ The first question starts a chat. Use `/chats` to open history, `/new` to start 
 
 Use `--read-only` to create restricted chats. Existing chats keep their server mode. A restricted invocation refuses to send to a writable chat.
 
+Only the first argument `acp` selects the ACP subcommand. Use `swd assistant -- acp` to ask the literal question “acp”. `swd assistant "acp orca"` sends a single question.
+
 One question prints the final Markdown answer to stdout and diagnostics to stderr. It never waits for a selection. Exit status is 0 for success, 1 for errors including blocked operations, and 130 for cancellation or interruption. A blocked operation can still return an explanatory answer.
+
+## Use Assistant in an ACP client
+
+Put the same `swd` binary on the client's `PATH` or use its absolute path. Sign in from a terminal on the machine that runs the agent. For an existing profile, `swd login --context stage` renews access. For a first login, supply the installation URL and provider.
+
+```sh
+swd login --context stage --auth reverseProxy --provider pomerium https://stage.example.org/swarm
+```
+
+Have the client launch one of these commands. `swd assistant acp` speaks [ACP v1](https://agentclientprotocol.com/protocol/v1/overview) over stdin and stdout. It waits for JSON-RPC messages without opening a browser or terminal prompt.
+
+```sh
+swd assistant acp
+swd assistant acp --context prod
+swd assistant acp --context stage --read-only
+```
+
+For example, merge this [custom agent entry](https://zed.dev/docs/ai/external-agents#custom-agents) into Zed's settings. Leave MCP servers disabled for this agent. The settings follow Zed's documented format. The command and arguments were tested with the ACP TypeScript SDK and a local test server, outside the IDE.
+
+```json
+{
+  "agent_servers": {
+    "swarm-deploy": {
+      "type": "custom",
+      "command": "swd",
+      "args": ["assistant", "acp", "--context", "stage", "--read-only"]
+    }
+  }
+}
+```
+
+[Try Orca Chat and Bots with an unused Grok slot (experimental)](examples/orca/README.md) using `/absolute/path/to/swd assistant acp orca --context stage --read-only` in the Command field. Orca appends the remaining launch arguments.
+
+The process keeps its startup connection even if another terminal switches contexts. Restart it after signing in again or changing the target. ACP leaves the default context and the terminal's `--continue` pointer alone. `--read-only` creates restricted chats and only lists and opens confirmed read-only chats. Without it, saved chats retain their server mode.
+
+**Check the connection**
+
+1. Start a thread and ask which services are unavailable. Watch tool calls and the final Markdown answer. If Assistant offers choices, send `/choose 1` to select the first or type a free reply. Only an explicit choice sends the corresponding option value.
+2. Restart the agent, open the thread from history and ask a follow-up. Loading an unfinished chat waits for the existing reply. Server history includes chats from the web UI and terminal. Empty threads stay local until the server accepts a question.
+3. Stop a running question, then ask another. Cancellation is confirmed only by a final server status. A completed answer can win the race. If the connection drops or the wait times out, check history before resubmitting. The server may still finish.
+
+Assistant has no project directory. For listing and filtering, `swd` uses the `cwd` supplied when a session was created or loaded in this process. Other server chats use the agent process's working directory, including after a restart. A directory filter can therefore hide older chats. The directory is never sent as workspace metadata to Assistant.
+
+Prompts accept text and resource links. The link's name and URI are sent as text, so include only links you want to share with the server. `swd` never opens them, reads project files or runs IDE commands. Other attachments and nonempty MCP server lists are rejected. Clients that support notices can also display live progress.
 
 ## Sign out or renew access
 
