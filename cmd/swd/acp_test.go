@@ -331,6 +331,16 @@ func TestOrcaCompact(t *testing.T) {
 	ask("/choose 1", "service-id")
 	ask("/compactness", "/compactness")
 
+	// Multiple blocks are ordinary content even when the first starts with a command.
+	p.send("blocks", "session/prompt", obj{"sessionId": id, "prompt": []obj{
+		{"type": "text", "text": "/compact"},
+		{"type": "text", "text": "is the command I tried"},
+	}})
+	assert.Contains(t, p.chunk(id), "/choose 1")
+	assert.Equal(t, "end_turn", p.result("blocks")["stopReason"])
+	require.Len(t, posts, 1)
+	assert.Equal(t, "/compact\nis the command I tried", (<-posts)["message"])
+
 	// Orca opens a fresh ACP session after /clear.
 	previous := id
 	id = p.newChat()
