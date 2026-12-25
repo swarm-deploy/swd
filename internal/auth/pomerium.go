@@ -89,7 +89,7 @@ func Login(ctx context.Context, t http.RoundTripper, b Browser, p config.Profile
 	if err != nil {
 		return "", errors.New("cannot listen for browser sign-in")
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	callback := url.URL{Scheme: "http", Host: ln.Addr().String(), Path: "/" + rand.Text()}
 	tokens := make(chan string, 1)
 	srv := &http.Server{
@@ -133,7 +133,7 @@ func signInURL(ctx context.Context, c *http.Client, base, callback string) (stri
 	if err != nil {
 		return "", errors.New("proxy login request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusForbidden {
 		return "", errors.New("access denied by the proxy (403)")
 	}

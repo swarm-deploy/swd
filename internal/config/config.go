@@ -141,7 +141,7 @@ func (s *Store) Update(ctx context.Context, edit func(*Config) error) error {
 	if err != nil {
 		return errors.New("cannot open swd config lock")
 	}
-	defer lock.Close()
+	defer func() { _ = lock.Close() }()
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	for {
@@ -176,7 +176,7 @@ func (s *Store) Update(ctx context.Context, edit func(*Config) error) error {
 	if err != nil {
 		return errors.New("cannot create temporary swd config")
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	_, err = f.Write(data)
 	if err == nil {
 		err = f.Sync()

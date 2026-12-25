@@ -88,7 +88,7 @@ func TestTimeoutAndBrowserFailure(t *testing.T) {
 		assert.NotContains(t, err.Error(), "PRIVATE")
 		res, err := http.Get(callback)
 		if res != nil {
-			res.Body.Close()
+			assert.NoError(t, res.Body.Close())
 		}
 		assert.Error(t, err)
 	}
@@ -112,7 +112,7 @@ func TestTransportScope(t *testing.T) {
 	req.Header.Set("Cookie", "PRIVATE")
 	resp, err := c.Do(req)
 	require.NoError(t, err)
-	resp.Body.Close()
+	assert.NoError(t, resp.Body.Close())
 }
 
 func TestLoginTransportErrorIsPrivate(t *testing.T) {

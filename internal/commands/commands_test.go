@@ -1,4 +1,4 @@
-package main
+package commands
 
 import (
 	"bytes"
@@ -26,7 +26,7 @@ import (
 	"github.com/swarm-deploy/swd/internal/session"
 )
 
-func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) app {
+func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) App {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	keyring.MockInit()
@@ -41,7 +41,7 @@ func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) app {
 			require.True(t, strings.HasPrefix(callback, "http://127.0.0.1:"))
 			resp, err := http.Get(callback + "?pomerium_jwt=" + url.QueryEscape(token))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			assert.Equal(t, 200, resp.StatusCode)
 			data, err := io.ReadAll(resp.Body)
 			require.NoError(t, err)
@@ -51,15 +51,15 @@ func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) app {
 	}
 	store, err := config.NewStore()
 	require.NoError(t, err)
-	return app{store, session.NewManager(store, transport, b), strings.NewReader(""), nil, nil, false}
+	return New(store, session.NewManager(store, transport, b), strings.NewReader(""), nil, nil, false)
 }
 
-func invoke(t *testing.T, a app, code int, args ...string) (string, string) {
+func invoke(t *testing.T, a App, code int, args ...string) (string, string) {
 	t.Helper()
 	var out, diag bytes.Buffer
 	a.out = &out
 	a.diagnostics = &diag
-	got := a.run(t.Context(), args)
+	got := a.Run(t.Context(), args)
 	require.Equal(t, code, got, "%s: %s", args[0], diag.String())
 	if code == 0 {
 		assert.Empty(t, diag.String())
@@ -72,7 +72,7 @@ func invoke(t *testing.T, a app, code int, args ...string) (string, string) {
 	return out.String(), diag.String()
 }
 
-func login(t *testing.T, a app, code int, name, base string) string {
+func login(t *testing.T, a App, code int, name, base string) string {
 	t.Helper()
 	_, diag := invoke(t, a, code, "login", "--context", name, "--auth", "reverseProxy", "--provider", "pomerium", base)
 	return diag
@@ -321,4 +321,32 @@ func TestKeyringUnavailableDuringLogin(t *testing.T) {
 	diag := login(t, a, 1, "lab", server.URL)
 	assert.Contains(t, diag, "credential store")
 	assert.NoFileExists(t, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "swd", "config.yaml"))
+}
+
+func TestCommandFlagScope(t *testing.T) {
+	// Neither help nor invalid flags should need a store or an active session.
+	a := App{}
+	for _, tt := range []struct {
+		command string
+		invalid string
+	}{
+		{"login", "--read-only"},
+		{"logout", "--provider=pomerium"},
+		{"context", "--context=lab"},
+		{"context list", "--context=lab"},
+		{"context current", "--read-only"},
+		{"context use", "--context=lab"},
+		{"assistant", "--auth=reverseProxy"},
+		{"assistant acp", "--chat=id"},
+		{"assistant acp orca", "--continue"},
+	} {
+		t.Run(tt.command, func(t *testing.T) {
+			args := strings.Fields(tt.command)
+			help, _ := invoke(t, a, 0, append(args, "--help")...)
+			require.True(t, strings.HasPrefix(help, "Usage: swd "+tt.command))
+			out, diag := invoke(t, a, 1, append(args, tt.invalid)...)
+			assert.Empty(t, out)
+			assert.Equal(t, "swd: "+help, diag)
+		})
+	}
 }
