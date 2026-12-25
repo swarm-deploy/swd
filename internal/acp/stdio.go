@@ -75,8 +75,8 @@ type Options struct {
 	Cwd string
 	// ReadOnly limits the connection to read-only chats.
 	ReadOnly bool
-	// Orca enables command handling for Orca's Grok slot.
-	Orca bool
+	// Client selects the client-specific behavior. Nil uses DefaultClient.
+	Client ACPClient
 }
 
 // Serve binds the result of one Manager.Open to the connection. A failed
@@ -85,9 +85,12 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, opts Options, s *se
 	if s == nil && openErr == nil {
 		return errors.New("missing ACP connection")
 	}
+	if opts.Client == nil {
+		opts.Client = DefaultClient{}
+	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	a := &agent{
-		session: s, openErr: openErr, cwd: opts.Cwd, restricted: opts.ReadOnly, orca: opts.Orca,
+		session: s, openErr: openErr, cwd: opts.Cwd, restricted: opts.ReadOnly, client: opts.Client,
 		sessions: make(map[string]chat),
 		active:   make(map[string]func()),
 		events:   make(chan event),

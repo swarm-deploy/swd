@@ -58,16 +58,6 @@ Use swd COMMAND --help for details.`,
 	"context current": "Usage: swd context current\nPrint the default context name.",
 	"login":           "Usage: swd login --context NAME [--auth reverseProxy --provider pomerium HTTPS_URL]\nNew connections require all parameters. Sign in again with just the name.",
 	"logout":          "Usage: swd logout [--context NAME]\nClear local access and the last chat. Keep browser SSO and connection settings.",
-	"assistant acp": `Usage: swd assistant acp [--context NAME] [--read-only]
-       swd assistant acp orca [options] agent ... stdio
-Connect an ACP v1 client over stdin/stdout. Sign in separately with swd login.
-The selected context is fixed until exit. --read-only limits new and saved chats
-to read-only mode. This command leaves swd assistant --continue unchanged.`,
-	"assistant acp orca": `Usage: swd assistant acp orca [--context NAME] [--read-only] agent [--always-approve] [--plugin-dir DIR]... stdio
-In Orca's Grok Command, enter the absolute path to swd followed by:
-  assistant acp orca --context stage --read-only
-Orca appends agent through stdio. Its options never change the context or access mode.
-Manual /compact is unsupported. Use /clear in Orca to start a new chat.`,
 	"assistant": `Usage: swd assistant [--context NAME] [--continue | --chat ID] [--read-only] ["question"]
        swd assistant acp [options]
 Use swd assistant acp --help for ACP clients. Use swd assistant -- acp to ask "acp".
@@ -98,13 +88,13 @@ func (a app) execute(ctx context.Context, args []string) error {
 		}
 		if command == "assistant" && len(args) > 0 && args[0] == "acp" {
 			command, args = "assistant acp", args[1:]
-			if len(args) > 0 && args[0] == "orca" {
-				command, args = "assistant acp orca", args[1:]
-			}
 		}
 	}
 	help, ok := usage[command]
-	if !ok {
+	var client acp.ACPClient
+	if command == "assistant acp" {
+		client, help, args = selectACPClient(args)
+	} else if !ok {
 		return errors.New("unknown command; see swd --help")
 	}
 	if command == "" || len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
@@ -115,8 +105,7 @@ func (a app) execute(ctx context.Context, args []string) error {
 	fs.SetOutput(io.Discard)
 	var name, mode, provider, id string
 	var resume, restricted bool
-	isACP := command == "assistant acp" || command == "assistant acp orca"
-	if command == "login" || command == "logout" || command == "assistant" || isACP {
+	if command == "login" || command == "logout" || command == "assistant" || client != nil {
 		fs.StringVar(&name, "context", "", "connection")
 	}
 	if command == "login" {
@@ -127,7 +116,7 @@ func (a app) execute(ctx context.Context, args []string) error {
 		fs.StringVar(&id, "chat", "", "conversation ID")
 		fs.BoolVar(&resume, "continue", false, "open last conversation")
 	}
-	if command == "assistant" || isACP {
+	if command == "assistant" || client != nil {
 		fs.BoolVar(&restricted, "read-only", false, "require read-only access")
 	}
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -146,8 +135,8 @@ func (a app) execute(ctx context.Context, args []string) error {
 		return errors.New(help)
 	}
 	switch command {
-	case "assistant acp orca":
-		if !validOrcaLaunch(fs.Args()) || name != "" && config.ValidateName(name) != nil {
+	case "assistant acp":
+		if !client.ValidLaunch(name, fs.Args()) {
 			return errors.New(help)
 		}
 	case "login", "assistant", "context use":
@@ -196,7 +185,7 @@ func (a app) execute(ctx context.Context, args []string) error {
 			}
 			fmt.Fprintf(a.out, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider)
 		}
-	case "assistant acp", "assistant acp orca":
+	case "assistant acp":
 		cwd, err := os.Getwd()
 		if err != nil {
 			return errors.New("cannot determine working directory")
@@ -204,7 +193,7 @@ func (a app) execute(ctx context.Context, args []string) error {
 		s, openErr := a.sessions.Open(name)
 		ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		opts := acp.Options{Cwd: cwd, ReadOnly: restricted, Orca: command == "assistant acp orca"}
+		opts := acp.Options{Cwd: cwd, ReadOnly: restricted, Client: client}
 		return acp.Serve(ctx, a.in, a.out, opts, s, openErr)
 	case "assistant":
 		return a.assistant(ctx, name, id, resume, restricted, fs.Arg(0), fs.NArg() == 1)
@@ -212,24 +201,6 @@ func (a app) execute(ctx context.Context, args []string) error {
 		return errors.New(help)
 	}
 	return nil
-}
-
-// Flag parsing stops at "agent". Only validate the remaining Grok arguments.
-func validOrcaLaunch(args []string) bool {
-	if len(args) < 2 || args[0] != "agent" || args[len(args)-1] != "stdio" {
-		return false
-	}
-	args = args[1 : len(args)-1]
-	if len(args) > 0 && args[0] == "--always-approve" {
-		args = args[1:]
-	}
-	for len(args) > 0 {
-		if len(args) < 2 || args[0] != "--plugin-dir" || args[1] == "" || strings.HasPrefix(args[1], "-") {
-			return false
-		}
-		args = args[2:]
-	}
-	return true
 }
 
 func (a app) login(ctx context.Context, name, mode, provider, address string) error {
