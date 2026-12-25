@@ -29,7 +29,7 @@ The first login sets the default. A single `--context` overrides it for one invo
 ./swd assistant --chat "$CHAT_ID"
 ```
 
-The first question starts a chat. Use `/chats` to open history, `/new` to start fresh and `/contexts` to switch installations for this session. `--continue` reopens this client's last chat in the selected context, including a pending reply.
+`swd assistant` opens `swd assistant chat` by default. The first question starts a chat. Use `/chats` to open history, `/new` to start fresh and `/contexts` to switch installations for this session. `--continue` reopens this client's last chat in the selected context, including a pending reply.
 
 - **Enter** sends. **Ctrl+J** adds a line. **PgUp/PgDn** scroll.
 - **↑/↓** and **Enter** select. **Esc** closes the menu so you can type a free reply. `/options` reopens suggested replies.
@@ -39,14 +39,14 @@ The first question starts a chat. Use `/chats` to open history, `/new` to start 
 ## Ask once
 
 ```sh
-./swd assistant --context stage --read-only "Which services are unavailable?"
-./swd assistant "Why did the last deployment fail?"
-./swd assistant --continue "Which stack was affected?"
+./swd assistant ask --context stage --read-only "Which services are unavailable?"
+./swd assistant ask "Why did the last deployment fail?"
+./swd assistant ask --continue "Which stack was affected?"
 ```
 
 Use `--read-only` to create restricted chats. Existing chats keep their server mode. A restricted invocation refuses to send to a writable chat.
 
-Only the first argument `acp` selects the ACP subcommand. Use `swd assistant -- acp` to ask the literal question “acp”. `swd assistant "acp orca"` sends a single question.
+Pass the question as one argument to `ask`. Use `swd assistant ask acp` to ask about “acp” or `swd assistant ask -- "--help"` for text starting with a dash.
 
 One question prints the final Markdown answer to stdout and diagnostics to stderr. It never waits for a selection. Exit status is 0 for success, 1 for errors including blocked operations, and 130 for cancellation or interruption. A blocked operation can still return an explanatory answer.
 

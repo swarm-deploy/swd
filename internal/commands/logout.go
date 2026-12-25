@@ -2,24 +2,18 @@ package commands
 
 import (
 	"context"
-	"flag"
 
-	"github.com/swarm-deploy/swd/internal/session"
+	"github.com/urfave/cli/v3"
 )
 
-type logoutCommand struct {
-	sessions *session.Manager
-	name     string
-}
-
-func (l *logoutCommand) configure(fs *flag.FlagSet) string {
-	fs.StringVar(&l.name, "context", "", "connection")
-	return "Usage: swd logout [--context NAME]\nClear local access and the last chat. Keep browser SSO and connection settings."
-}
-
-func (l *logoutCommand) run(ctx context.Context, args []string) error {
-	if len(args) != 0 {
-		return errUsage
+func (a App) logoutCommand() *cli.Command {
+	return &cli.Command{
+		Name:        "logout",
+		Usage:       "Remove local credentials and the last chat pointer",
+		Description: "Keep browser SSO and connection settings.",
+		Flags:       []cli.Flag{contextFlag()},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return a.sessions.Logout(ctx, cmd.String("context"))
+		},
 	}
-	return l.sessions.Logout(ctx, l.name)
 }
