@@ -4,8 +4,8 @@ package acp
 type ACPClient interface {
 	// ValidLaunch checks the context name and arguments left after parsing swd flags.
 	ValidLaunch(contextName string, args []string) bool
-	// validatePrompt checks the original blocks before resolving Assistant choices.
-	validatePrompt(prompt []block) *failure
+	// preparePrompt returns the user blocks before resolving Assistant choices.
+	preparePrompt(prompt []block) ([]block, *failure)
 }
 
 // DefaultClient uses standard ACP without client-specific commands.
@@ -16,6 +16,6 @@ func (DefaultClient) ValidLaunch(_ string, args []string) bool {
 	return len(args) == 0
 }
 
-func (DefaultClient) validatePrompt([]block) *failure {
-	return nil
+func (DefaultClient) preparePrompt(prompt []block) ([]block, *failure) {
+	return prompt, nil
 }

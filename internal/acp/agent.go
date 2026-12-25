@@ -187,11 +187,11 @@ func (a *agent) startSession(ctx context.Context, r request, workers *sync.WaitG
 		if !ok {
 			return response(r.ID, nil, missing(id))
 		}
-		if err := a.client.validatePrompt(p.Prompt); err != nil {
+		prompt, err := a.client.preparePrompt(p.Prompt)
+		if err != nil {
 			return response(r.ID, nil, err)
 		}
-		var err *failure
-		question, err = message(p.Prompt, c.options)
+		question, err = message(prompt, c.options)
 		if err != nil {
 			return response(r.ID, nil, err)
 		}

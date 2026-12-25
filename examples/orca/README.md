@@ -36,7 +36,7 @@ In each chat, ask “Which services are degraded?” Expand the tool calls and c
 
 - `session/new` and `session/load` require an absolute `cwd` and `mcpServers: []`. Omit `systemPrompt` and leave `additionalDirectories` empty. If Orca requires an unsupported field, record the method and field and stop.
 - The [Grok slot](https://github.com/stablyai/orca/issues/38083) may keep its name and icon. The `--version` probe fails and `x.ai/models/list` can return `-32601`. Try sending a message with the default model.
-- `swd` ignores Grok's `_meta.rules`. Ordinary prompt text still reaches Assistant. A reply does not verify bot instructions, memory, schedules or Orca tools.
+- `swd` ignores Grok's `_meta.rules`. Before sending a prompt to Assistant, it strips Orca's leading first-run instructions and periodic reminder about unanswered questions. Quoted notes later in the message stay intact. A reply does not verify bot instructions, memory, schedules or Orca tools.
 
 Both flows worked in Orca 1.4.323 on Linux with a local HTTPS fixture, even when Chat runtime showed “Not installed”.
 
