@@ -4,7 +4,7 @@
 
 ## Before editing
 
-- Read [Architecture and CLI behavior](.cursor/rules/architecture.md) for every change. For Go code, tests or module changes, also read [Go development](.cursor/rules/go.md).
+- Read [Architecture and CLI behavior](.ai/rules/architecture.md) for every change. For Go code, tests or module changes, also read [Go development](.ai/rules/go.md).
 - Check the existing command behavior and the relevant HTTP contract. Keep changes focused on the requested behavior. Preserve unrelated work.
 - Add a dependency only when it solves a current problem. Explain the choice and check the changes to `go.mod` and `go.sum`.
 
