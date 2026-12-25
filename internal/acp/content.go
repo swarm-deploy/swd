@@ -17,6 +17,17 @@ type block struct {
 	Name, URI string
 }
 
+// Orca sends /compact as a single text block, optionally followed by instructions.
+func isOrcaCompact(prompt []block) bool {
+	if len(prompt) != 1 || prompt[0].Type != "text" || prompt[0].Text == nil {
+		return false
+	}
+	for word := range strings.FieldsSeq(*prompt[0].Text) {
+		return strings.EqualFold(word, "/compact")
+	}
+	return false
+}
+
 func message(blocks []block, options []assistant.Option) (string, *failure) {
 	parts := make([]string, 0, len(blocks))
 	for _, b := range blocks {

@@ -20,7 +20,7 @@ type agent struct {
 	session              *session.Session
 	openErr              error
 	cwd                  string
-	restricted           bool
+	restricted, orca     bool
 	initialized, notices bool
 	sessions             map[string]chat
 	active               map[string]func()
@@ -185,6 +185,10 @@ func (a *agent) startSession(ctx context.Context, r request, workers *sync.WaitG
 	if r.Method == "session/prompt" {
 		if !ok {
 			return response(r.ID, nil, missing(id))
+		}
+		// Orca would interpret a normal end_turn as successful compaction.
+		if a.orca && isOrcaCompact(p.Prompt) {
+			return response(r.ID, nil, invalid("Manual compaction is not supported. swarm-deploy manages context automatically."))
 		}
 		var err *failure
 		question, err = message(p.Prompt, c.options)
