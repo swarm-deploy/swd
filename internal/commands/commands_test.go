@@ -1,4 +1,4 @@
-package main
+package commands
 
 import (
 	"bytes"
@@ -26,7 +26,7 @@ import (
 	"github.com/swarm-deploy/swd/internal/session"
 )
 
-func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) app {
+func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) App {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	keyring.MockInit()
@@ -51,15 +51,15 @@ func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) app {
 	}
 	store, err := config.NewStore()
 	require.NoError(t, err)
-	return app{store, session.NewManager(store, transport, b), strings.NewReader(""), nil, nil, false}
+	return New(store, session.NewManager(store, transport, b), strings.NewReader(""), nil, nil, false)
 }
 
-func invoke(t *testing.T, a app, code int, args ...string) (string, string) {
+func invoke(t *testing.T, a App, code int, args ...string) (string, string) {
 	t.Helper()
 	var out, diag bytes.Buffer
 	a.out = &out
 	a.diagnostics = &diag
-	got := a.run(t.Context(), args)
+	got := a.Run(t.Context(), args)
 	require.Equal(t, code, got, "%s: %s", args[0], diag.String())
 	if code == 0 {
 		assert.Empty(t, diag.String())
@@ -72,7 +72,7 @@ func invoke(t *testing.T, a app, code int, args ...string) (string, string) {
 	return out.String(), diag.String()
 }
 
-func login(t *testing.T, a app, code int, name, base string) string {
+func login(t *testing.T, a App, code int, name, base string) string {
 	t.Helper()
 	_, diag := invoke(t, a, code, "login", "--context", name, "--auth", "reverseProxy", "--provider", "pomerium", base)
 	return diag

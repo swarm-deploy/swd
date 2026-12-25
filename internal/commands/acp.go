@@ -1,6 +1,14 @@
-package main
+package commands
 
-import "github.com/swarm-deploy/swd/internal/acp"
+import (
+	"context"
+	"errors"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/swarm-deploy/swd/internal/acp"
+)
 
 const acpHelp = `Usage: swd assistant acp [--context NAME] [--read-only]
        swd assistant acp orca [options] agent ... stdio
@@ -19,4 +27,16 @@ func selectACPClient(args []string) (acp.ACPClient, string, []string) {
 		return acp.OrcaClient{}, orcaHelp, args[1:]
 	}
 	return acp.DefaultClient{}, acpHelp, args
+}
+
+func (a App) serveACP(ctx context.Context, name string, restricted bool, client acp.ACPClient) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return errors.New("cannot determine working directory")
+	}
+	s, openErr := a.sessions.Open(name)
+	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	opts := acp.Options{Cwd: cwd, ReadOnly: restricted, Client: client}
+	return acp.Serve(ctx, a.in, a.out, opts, s, openErr)
 }

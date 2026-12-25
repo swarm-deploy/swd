@@ -1,4 +1,4 @@
-package main
+package commands
 
 import (
 	"bufio"
@@ -29,7 +29,7 @@ const base = "/swarm/api/v1/assistant/"
 
 // Exercise the real login, credential lookup, HTTP transport and command
 // boundary. Only the login verification GET is consumed by this helper.
-func connected(t *testing.T, handler http.HandlerFunc) app {
+func connected(t *testing.T, handler http.HandlerFunc) App {
 	t.Helper()
 	var setup atomic.Bool
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +64,7 @@ type peer struct {
 	cancel context.CancelFunc
 }
 
-func startACP(t *testing.T, a app, args ...string) *peer {
+func startACP(t *testing.T, a App, args ...string) *peer {
 	t.Helper()
 	in, send := io.Pipe()
 	read, out := io.Pipe()
@@ -72,7 +72,7 @@ func startACP(t *testing.T, a app, args ...string) *peer {
 	p := &peer{t: t, in: send, out: bufio.NewReader(read), stdout: read, done: make(chan int, 1), cancel: cancel}
 	a.in, a.out, a.diagnostics = in, out, &p.diag
 	go func() {
-		code := a.run(ctx, append([]string{"assistant", "acp"}, args...))
+		code := a.Run(ctx, append([]string{"assistant", "acp"}, args...))
 		_ = out.Close()
 		p.done <- code
 	}()
@@ -234,7 +234,7 @@ func TestAssistantQuestionsNamedACP(t *testing.T) {
 
 func TestACPCommands(t *testing.T) {
 	// Missing dependencies make attempts to open a session or read stdin fail.
-	a := app{}
+	a := App{}
 	for _, args := range [][]string{{"assistant"}, {"assistant", "acp"}, {"assistant", "acp", "orca"}} {
 		help, _ := invoke(t, a, 0, append(args, "--help")...)
 		assert.Contains(t, help, "Usage: swd "+strings.Join(args, " "))
