@@ -447,12 +447,15 @@ func TestACPProtocol(t *testing.T) {
 	p.send("unknown", "unrecognized", obj{})
 	p.failure("unknown", -32601)
 	for _, line := range []string{`{"jsonrpc":"2.0","id":true,"method":"session/new"}`, `{"id":2}`, `[]`} {
-		fmt.Fprintln(p.in, line)
+		_, err := fmt.Fprintln(p.in, line)
+		require.NoError(t, err)
 		p.failure(nil, -32600)
 	}
-	fmt.Fprintln(p.in, `{"PRIVATE":`)
+	_, err := fmt.Fprintln(p.in, `{"PRIVATE":`)
+	require.NoError(t, err)
 	p.failure(nil, -32700)
-	fmt.Fprintln(p.in, `{"jsonrpc":"2.0","id":9223372036854775807,"method":"unknown"}`)
+	_, err = fmt.Fprintln(p.in, `{"jsonrpc":"2.0","id":9223372036854775807,"method":"unknown"}`)
+	require.NoError(t, err)
 	line, err := p.out.ReadString('\n')
 	require.NoError(t, err)
 	assert.Contains(t, line, `"id":9223372036854775807`)

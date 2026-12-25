@@ -27,7 +27,7 @@ func (a App) showContexts(currentOnly bool) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(a.out, current)
+		_, _ = fmt.Fprintln(a.out, current)
 		return nil
 	}
 	for _, n := range c.Names() {
@@ -36,7 +36,7 @@ func (a App) showContexts(currentOnly bool) error {
 		if n == c.Current {
 			marker = "*"
 		}
-		fmt.Fprintf(a.out, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider)
+		_, _ = fmt.Fprintf(a.out, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider)
 	}
 	return nil
 }

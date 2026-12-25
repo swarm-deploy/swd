@@ -161,7 +161,7 @@ func (c *Client) request(ctx context.Context, path string, payload, result any) 
 		}
 		return errors.New("Assistant request failed; check connectivity and TLS")
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	switch res.StatusCode {
 	case 401:
 		return ErrUnauthorized

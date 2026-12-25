@@ -36,6 +36,6 @@ func (a App) login(ctx context.Context, name, mode, provider, address string) er
 	if err = a.sessions.Login(ctx, name, p); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.out, "Signed in to", name)
+	_, _ = fmt.Fprintln(a.out, "Signed in to", name)
 	return nil
 }

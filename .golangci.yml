@@ -1,0 +1,14 @@
+version: "2"
+
+linters:
+  exclusions:
+    rules:
+      # Assistant is the product name in CLI diagnostics.
+      - linters: [staticcheck]
+        path: ^internal/assistant/
+        text: '^ST1005:'
+        source: '(errors\.New|fmt\.Errorf)\("Assistant '
+      # Test HTTP handlers may write after the client disconnects.
+      - linters: [errcheck]
+        path: '_test\.go$'
+        source: '^\s*(fmt\.Fprint(f|ln)?|io\.WriteString)\(w,'

@@ -98,9 +98,10 @@ func (m *model) renderHistory(bottom bool) {
 	}
 	for _, msg := range m.messages {
 		label := accent.Render("Assistant")
-		if msg.Role == "user" {
+		switch msg.Role {
+		case "user":
 			label = strong.Render("You")
-		} else if msg.Role == "system" {
+		case "system":
 			label = muted.Render("System")
 		}
 		b.WriteString(label + "\n")

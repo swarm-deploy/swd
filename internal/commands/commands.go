@@ -60,7 +60,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	if err == nil {
 		return 0
 	}
-	fmt.Fprintln(a.diagnostics, "swd:", console.Plain(err.Error()))
+	_, _ = fmt.Fprintln(a.diagnostics, "swd:", console.Plain(err.Error()))
 	if errors.Is(err, assistant.ErrCancelled) || errors.Is(err, context.Canceled) {
 		return 130
 	}
@@ -87,7 +87,7 @@ func (a App) execute(ctx context.Context, args []string) error {
 		return errors.New("unknown command; see swd --help")
 	}
 	if command == "" || len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(a.out, help)
+		_, _ = fmt.Fprintln(a.out, help)
 		return nil
 	}
 	fs := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -109,7 +109,7 @@ func (a App) execute(ctx context.Context, args []string) error {
 		fs.BoolVar(&restricted, "read-only", false, "require read-only access")
 	}
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintln(a.out, help)
+		_, _ = fmt.Fprintln(a.out, help)
 		return nil
 	} else if err != nil {
 		return errors.New(help)

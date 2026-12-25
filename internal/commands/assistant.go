@@ -74,7 +74,7 @@ func (a App) ask(ctx context.Context, s *session.Session, id, question string, r
 	r, err := s.Run(ctx, turn, stop, func(r assistant.Reply) {
 		if r.Notice != "" && notice != r.Notice {
 			notice = r.Notice
-			fmt.Fprintln(a.diagnostics, notice)
+			_, _ = fmt.Fprintln(a.diagnostics, notice)
 		}
 	})
 	if r.Answer != "" && (err == nil || errors.Is(err, assistant.ErrBlocked)) {

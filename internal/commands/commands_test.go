@@ -41,7 +41,7 @@ func testApp(t *testing.T, transport http.RoundTripper, tokens ...string) App {
 			require.True(t, strings.HasPrefix(callback, "http://127.0.0.1:"))
 			resp, err := http.Get(callback + "?pomerium_jwt=" + url.QueryEscape(token))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			assert.Equal(t, 200, resp.StatusCode)
 			data, err := io.ReadAll(resp.Body)
 			require.NoError(t, err)
