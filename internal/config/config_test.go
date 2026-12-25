@@ -1,0 +1,51 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestInstallationURL(t *testing.T) {
+	for _, raw := range []string{"http://host", "/relative", "https://u:p@host", "https://host/?", "https://host/#", "https://host?key=value", "https://host/#x", "https://:443", "https://host/path%0a"} {
+		_, err := Normalize(raw)
+		assert.Error(t, err, raw)
+	}
+	for _, raw := range []string{"https://HOST:443/a/b/", "https://host/a/b"} {
+		base, err := Normalize(raw)
+		require.NoError(t, err)
+		assert.Equal(t, "https://host/a/b", base)
+	}
+}
+
+func TestAtomicEdits(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	store, err := NewStore()
+	require.NoError(t, err)
+	var group sync.WaitGroup
+	for i := range 10 {
+		group.Go(func() {
+			other, err := NewStore()
+			if !assert.NoError(t, err) {
+				return
+			}
+			assert.NoError(t, other.Update(t.Context(), func(c *Config) error {
+				c.Contexts[fmt.Sprintf("profile-%d", i)] = Profile{URL: "https://host", Auth: "reverseProxy", Provider: "pomerium"}
+				return nil
+			}))
+		})
+	}
+	group.Wait()
+	c, err := store.Read()
+	require.NoError(t, err)
+	assert.Len(t, c.Contexts, 10)
+	_, _, err = c.Resolve("")
+	assert.Error(t, err)
+	info, err := os.Stat(store.path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
+}
