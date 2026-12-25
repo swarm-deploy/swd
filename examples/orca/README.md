@@ -27,6 +27,11 @@ If needed, renew the verified connection with `./swd login --context stage`. For
 
 In each chat, ask “Which services are degraded?” Expand the tool calls and check the final answer. Ask “What happened to the first one in the last hour?” in the same thread, naming a known test service if none are degraded. Stop another running request, restart Orca and continue the thread.
 
+## Conversation commands
+
+- `/compact` reports that manual compaction is unsupported. The Assistant manages context automatically. The Orca adapter keeps this command out of the server chat.
+- `/clear` starts a fresh conversation in Orca. The previous chat stays in history. A new server chat is created when the first message arrives.
+
 ## Limits and rollback
 
 - `session/new` and `session/load` require an absolute `cwd` and `mcpServers: []`. Omit `systemPrompt` and leave `additionalDirectories` empty. If Orca requires an unsupported field, record the method and field and stop.

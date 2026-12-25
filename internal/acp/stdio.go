@@ -69,15 +69,25 @@ func decode(line []byte) (request, *failure) {
 	return r, nil
 }
 
+// Options configures one ACP connection.
+type Options struct {
+	// Cwd is the fallback working directory for saved chats.
+	Cwd string
+	// ReadOnly limits the connection to read-only chats.
+	ReadOnly bool
+	// Orca enables command handling for Orca's Grok slot.
+	Orca bool
+}
+
 // Serve binds the result of one Manager.Open to the connection. A failed
 // login still permits initialization so the client can display the remedy.
-func Serve(ctx context.Context, in io.Reader, out io.Writer, cwd string, restricted bool, s *session.Session, openErr error) error {
+func Serve(ctx context.Context, in io.Reader, out io.Writer, opts Options, s *session.Session, openErr error) error {
 	if s == nil && openErr == nil {
 		return errors.New("missing ACP connection")
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	a := &agent{
-		session: s, openErr: openErr, cwd: cwd, restricted: restricted,
+		session: s, openErr: openErr, cwd: opts.Cwd, restricted: opts.ReadOnly, orca: opts.Orca,
 		sessions: make(map[string]chat),
 		active:   make(map[string]func()),
 		events:   make(chan event),

@@ -294,6 +294,65 @@ func TestOrcaLaunch(t *testing.T) {
 	}
 }
 
+func TestOrcaCompact(t *testing.T) {
+	posts := make(chan obj, 8)
+	a := connected(t, func(w http.ResponseWriter, r *http.Request) {
+		b := body(t, r)
+		posts <- b
+		reply(w, b, "completed", obj{
+			"read_only": true,
+			"selection": obj{"options": []obj{{"label": "Service", "value": "service-id"}}},
+		})
+	})
+	p := startACP(t, a, "orca", "--context", "lab", "--read-only", "agent", "stdio")
+	p.init(false)
+	id := p.newChat()
+	compact := func(text string) {
+		t.Helper()
+		p.prompt("compact", id, text)
+		assert.Contains(t, p.failure("compact", -32602), "Manual compaction is not supported")
+		assert.Empty(t, posts)
+	}
+	ask := func(text, want string) {
+		t.Helper()
+		p.prompt("ask", id, text)
+		assert.Contains(t, p.chunk(id), "/choose 1")
+		assert.Equal(t, "end_turn", p.result("ask")["stopReason"])
+		require.Len(t, posts, 1)
+		b := <-posts
+		assert.Equal(t, id, b["conversation_id"])
+		assert.Equal(t, want, b["message"])
+	}
+
+	compact("/compact")
+	ask("Explain /compact", "Explain /compact")
+	compact("/compact focus on alerts")
+	compact("/COMPACT\nkeep services ")
+	ask("/choose 1", "service-id")
+	ask("/compactness", "/compactness")
+
+	// Orca opens a fresh ACP session after /clear.
+	previous := id
+	id = p.newChat()
+	require.NotEqual(t, previous, id)
+	assert.Empty(t, posts)
+	ask("/choose 1", "/choose 1")
+}
+
+func TestStandardACPForwardsCompact(t *testing.T) {
+	a := connected(t, func(w http.ResponseWriter, r *http.Request) {
+		b := body(t, r)
+		assert.Equal(t, "/compact", b["message"])
+		reply(w, b, "completed", obj{"answer": "ok"})
+	})
+	p := startACP(t, a, "--context", "lab")
+	p.init(false)
+	id := p.newChat()
+	p.prompt("ask", id, "/compact")
+	assert.Equal(t, "ok", p.chunk(id))
+	assert.Equal(t, "end_turn", p.result("ask")["stopReason"])
+}
+
 func TestACPProtocol(t *testing.T) {
 	a := connected(t, func(w http.ResponseWriter, r *http.Request) { t.Error("unexpected HTTP") })
 	a.in = strings.NewReader(`{"jsonrpc":"2.0","id":null,"method":"initialize","params":{"protocolVersion":1}}` + "\n")

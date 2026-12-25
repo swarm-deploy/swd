@@ -66,7 +66,8 @@ to read-only mode. This command leaves swd assistant --continue unchanged.`,
 	"assistant acp orca": `Usage: swd assistant acp orca [--context NAME] [--read-only] agent [--always-approve] [--plugin-dir DIR]... stdio
 In Orca's Grok Command, enter the absolute path to swd followed by:
   assistant acp orca --context stage --read-only
-Orca appends agent through stdio. Its options never change the context or access mode.`,
+Orca appends agent through stdio. Its options never change the context or access mode.
+Manual /compact is unsupported. Use /clear in Orca to start a new chat.`,
 	"assistant": `Usage: swd assistant [--context NAME] [--continue | --chat ID] [--read-only] ["question"]
        swd assistant acp [options]
 Use swd assistant acp --help for ACP clients. Use swd assistant -- acp to ask "acp".
@@ -203,7 +204,8 @@ func (a app) execute(ctx context.Context, args []string) error {
 		s, openErr := a.sessions.Open(name)
 		ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		return acp.Serve(ctx, a.in, a.out, cwd, restricted, s, openErr)
+		opts := acp.Options{Cwd: cwd, ReadOnly: restricted, Orca: command == "assistant acp orca"}
+		return acp.Serve(ctx, a.in, a.out, opts, s, openErr)
 	case "assistant":
 		return a.assistant(ctx, name, id, resume, restricted, fs.Arg(0), fs.NArg() == 1)
 	default:
