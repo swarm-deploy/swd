@@ -1,4 +1,4 @@
-// Package session binds Assistant requests to a specific saved login.
+// Package session binds API requests to a specific saved login.
 package session
 
 import (
@@ -36,6 +36,7 @@ type Session struct {
 	Profile config.Profile
 	// API is restricted to this profile's installation.
 	API   *assistant.Client
+	http  *http.Client
 	store *config.Store
 }
 
@@ -128,8 +129,8 @@ func (m *Manager) Logout(ctx context.Context, name string) error {
 
 // Diagnostic attaches a contextual login hint to authentication failures.
 func Diagnostic(name string, err error) error {
-	if errors.Is(err, assistant.ErrUnauthorized) {
-		return fmt.Errorf("%w; run swd login --context %s", assistant.ErrUnauthorized, name)
+	if errors.Is(err, auth.ErrUnauthorized) {
+		return fmt.Errorf("%w; run swd login --context %s", auth.ErrUnauthorized, name)
 	}
 	return err
 }
@@ -148,11 +149,11 @@ func (m *Manager) Open(name string) (*Session, error) {
 		return nil, err
 	}
 	if p.Credential == "" {
-		return nil, Diagnostic(name, assistant.ErrUnauthorized)
+		return nil, Diagnostic(name, auth.ErrUnauthorized)
 	}
 	token, err := keyring.Get(service, account(name, p))
 	if errors.Is(err, keyring.ErrNotFound) {
-		return nil, Diagnostic(name, assistant.ErrUnauthorized)
+		return nil, Diagnostic(name, auth.ErrUnauthorized)
 	}
 	if err != nil || token == "" {
 		return nil, errKeyring
@@ -161,7 +162,13 @@ func (m *Manager) Open(name string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Session{name, p, assistant.NewClient(p.URL, client), m.store}, nil
+	return &Session{
+		Name:    name,
+		Profile: p,
+		API:     assistant.NewClient(p.URL, client),
+		http:    client,
+		store:   m.store,
+	}, nil
 }
 
 // Remember merges just the chat ID, ignoring responses from a replaced login.

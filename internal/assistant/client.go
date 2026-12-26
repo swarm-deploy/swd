@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode"
+
+	"github.com/swarm-deploy/swd/internal/auth"
 )
 
 // Client is bound to an installation for its lifetime.
@@ -80,10 +82,6 @@ type History struct {
 }
 
 var (
-	// ErrUnauthorized indicates missing or expired credentials.
-	ErrUnauthorized = errors.New("authentication required")
-	// ErrForbidden indicates a policy denial.
-	ErrForbidden = errors.New("access denied by the server (403)")
 	// ErrNotFound indicates a missing Assistant resource.
 	ErrNotFound = errors.New("Assistant returned HTTP 404")
 	errInvalid  = errors.New("invalid Assistant response")
@@ -164,11 +162,11 @@ func (c *Client) request(ctx context.Context, path string, payload, result any) 
 	defer func() { _ = res.Body.Close() }()
 	switch res.StatusCode {
 	case 401:
-		return ErrUnauthorized
+		return auth.ErrUnauthorized
 	case 404:
 		return ErrNotFound
 	case 403:
-		return ErrForbidden
+		return auth.ErrForbidden
 	}
 	if result == nil && (res.StatusCode == 204 || res.StatusCode == 409) {
 		return nil
