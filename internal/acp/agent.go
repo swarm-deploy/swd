@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/swarm-deploy/swd/internal/assistant"
+	"github.com/swarm-deploy/swd/internal/auth"
 	"github.com/swarm-deploy/swd/internal/session"
 )
 
@@ -94,7 +95,7 @@ func (a *agent) diagnostic(id string, err error) *failure {
 	if errors.Is(err, assistant.ErrNotFound) && id != "" {
 		return missing(id)
 	}
-	if errors.Is(err, assistant.ErrUnauthorized) {
+	if errors.Is(err, auth.ErrUnauthorized) {
 		if a.session == nil {
 			return &failure{-32000, "Not signed in. " + err.Error(), nil}
 		}

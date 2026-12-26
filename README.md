@@ -1,6 +1,6 @@
 # swd
 
-Use swarm-deploy Assistant from a terminal, a script or an ACP client. Build on macOS or Linux with Go 1.27.5 or later.
+Trigger a GitOps sync or use swarm-deploy Assistant from a terminal or script. You can also use Assistant through an ACP client. Build on macOS or Linux with Go 1.27.5 or later.
 
 ```sh
 go build -o swd ./cmd/swd
@@ -20,6 +20,15 @@ Replace the example URLs with your HTTPS installations. The reverse proxy must s
 ```
 
 The first login sets the default. A single `--context` overrides it for one invocation. Login verifies access to Assistant before saving credentials in macOS Keychain or Linux Secret Service. An unlocked credential store is required. Settings and each login's last chat ID live in `~/.config/swd/config.yaml` or `$XDG_CONFIG_HOME/swd/config.yaml`. History stays on the server.
+
+## Trigger a GitOps sync
+
+```sh
+./swd sync
+./swd sync --context stage
+```
+
+The command requests a sync for the entire selected installation. It exits with status 0 once the server confirms the request was queued. Deployments may still be pending. A rejected request (`queued: false`) or other error writes a diagnostic to stderr and returns status 1. Ctrl+C stops waiting and returns 130. The server may still process the request.
 
 ## Chat
 

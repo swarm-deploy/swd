@@ -47,7 +47,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 func (a App) rootCommand() *cli.Command {
 	return &cli.Command{
 		Name:            "swd",
-		Usage:           "Connect to swarm-deploy Assistant",
+		Usage:           "Connect to swarm-deploy",
 		Reader:          a.in,
 		Writer:          a.out,
 		ErrWriter:       a.diagnostics,
@@ -56,6 +56,7 @@ func (a App) rootCommand() *cli.Command {
 			a.loginCommand(),
 			a.logoutCommand(),
 			a.contextCommand(),
+			a.syncCommand(),
 			a.assistantCommand(),
 		},
 		// Keep process exit and diagnostics in Run. Parser errors can include raw input.

@@ -332,6 +332,7 @@ func TestCommandFlagScope(t *testing.T) {
 	}{
 		{"login", "--read-only"},
 		{"logout", "--provider=pomerium"},
+		{"sync", "--read-only"},
 		{"context", "--context=lab"},
 		{"context list", "--context=lab"},
 		{"context current", "--read-only"},
@@ -357,7 +358,7 @@ func TestCommandGroups(t *testing.T) {
 		args     []string
 		children []string
 	}{
-		{nil, []string{"login", "logout", "context", "assistant"}},
+		{nil, []string{"login", "logout", "context", "sync", "assistant"}},
 		{[]string{"context"}, []string{"list", "current", "use"}},
 		{[]string{"assistant", "--help"}, []string{"chat", "ask", "acp"}},
 	} {
@@ -372,6 +373,7 @@ func TestInvalidArguments(t *testing.T) {
 	for _, args := range [][]string{
 		{"PRIVATE"}, {"context", "PRIVATE"}, {"context", "use"}, {"context", "use", "a", "b"},
 		{"context", "list", "extra"}, {"context", "current", "extra"}, {"logout", "extra"},
+		{"sync", "PRIVATE"}, {"sync", "--context", "lab", "--context", "other"},
 		{"login", "https://PRIVATE"}, {"login", "--context", "lab", "one", "two"},
 		{"assistant", "chat", "PRIVATE"}, {"assistant", "ask"}, {"assistant", "ask", "  "},
 		{"assistant", "ask", "PRIVATE", "extra"}, {"assistant", "ask", "--chat=", "PRIVATE"},
