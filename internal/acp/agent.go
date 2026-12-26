@@ -99,7 +99,7 @@ func (a *agent) diagnostic(id string, err error) *failure {
 		if a.session == nil {
 			return &failure{-32000, "Not signed in. " + err.Error(), nil}
 		}
-		return &failure{-32000, "HTTP 401. " + session.Diagnostic(a.session.Name, err).Error(), nil}
+		return &failure{-32000, "HTTP 401. " + a.session.Diagnostic(err).Error(), nil}
 	}
 	return &failure{-32603, err.Error(), nil}
 }

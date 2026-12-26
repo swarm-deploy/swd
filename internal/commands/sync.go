@@ -7,8 +7,6 @@ import (
 	"os/signal"
 
 	"github.com/urfave/cli/v3"
-
-	"github.com/swarm-deploy/swd/internal/session"
 )
 
 func (a App) syncCommand() *cli.Command {
@@ -29,7 +27,7 @@ func (a App) sync(ctx context.Context, cmd *cli.Command) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	if err := s.TriggerSync(ctx); err != nil {
-		return session.Diagnostic(s.Name, err)
+		return s.Diagnostic(err)
 	}
 	_, err = fmt.Fprintf(cmd.Writer, "GitOps sync queued for %s\n", s.Name)
 	return err

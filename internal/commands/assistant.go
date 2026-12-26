@@ -111,7 +111,7 @@ func (a App) ask(ctx context.Context, cmd *cli.Command) error {
 	if id != "" {
 		h, err := s.API.History(ctx, id)
 		if err != nil {
-			return session.Diagnostic(s.Name, err)
+			return s.Diagnostic(err)
 		}
 		turn.Chat = h
 		select {
@@ -136,5 +136,5 @@ func (a App) ask(ctx context.Context, cmd *cli.Command) error {
 			return errors.New("cannot write answer")
 		}
 	}
-	return session.Diagnostic(s.Name, err)
+	return s.Diagnostic(err)
 }

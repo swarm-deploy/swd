@@ -185,7 +185,7 @@ func (m *model) result(e event) tea.Cmd {
 	}
 	m.invalidate()
 	if e.err != nil {
-		m.notice = session.Diagnostic(m.session.Name, e.err).Error()
+		m.notice = m.session.Diagnostic(e.err).Error()
 		return nil
 	}
 	switch {
