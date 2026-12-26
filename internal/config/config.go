@@ -23,7 +23,11 @@ type Profile struct {
 	// Auth selects the authentication mode.
 	Auth string `yaml:"auth"`
 	// Provider selects the login protocol.
-	Provider string `yaml:"provider"`
+	Provider string `yaml:"provider,omitempty"`
+	// Insecure allows plaintext HTTP for a connection without credentials.
+	Insecure bool `yaml:"insecure,omitempty"`
+	// LoginID distinguishes successive logins without a keyring item.
+	LoginID string `yaml:"login_id,omitempty"`
 	// Credential identifies a generation of this profile's OS keyring item.
 	Credential string `yaml:"credential,omitempty"`
 	// LastChat is local to this login.
@@ -73,17 +77,51 @@ func ValidateName(name string) error {
 	return nil
 }
 
-// Normalize validates the installation root before it can receive credentials.
-func Normalize(raw string) (string, error) {
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
-		strings.ContainsAny(raw, "?#\\") || strings.ContainsAny(u.Path, "\r\n\t\\") {
-		return "", errors.New("expected an absolute HTTPS installation URL without user info, query or fragment")
+func (p Profile) validateAuth() error {
+	switch p.Auth {
+	case "none":
+		if p.Provider != "" {
+			return errors.New("--auth none does not accept --provider")
+		}
+	case "reverseProxy":
+		if p.Provider != "pomerium" {
+			return errors.New("specify --provider pomerium for --auth reverseProxy")
+		}
+		if p.Insecure {
+			return errors.New("--insecure requires --auth none")
+		}
+	default:
+		return errors.New("specify --auth none or --auth reverseProxy")
 	}
-	u.Host = strings.TrimSuffix(strings.ToLower(u.Host), ":443")
+	return nil
+}
+
+// InstallationURL validates the connection settings and normalizes the installation root.
+func (p Profile) InstallationURL() (*url.URL, error) {
+	if err := p.validateAuth(); err != nil {
+		return nil, err
+	}
+	raw := p.URL
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || u.User != nil ||
+		strings.ContainsAny(raw, "?#\\") || strings.ContainsAny(u.Path, "\r\n\t\\") {
+		return nil, errors.New("expected an absolute installation URL without user info, query or fragment")
+	}
+	port := ":443"
+	switch u.Scheme {
+	case "https":
+	case "http":
+		if p.Auth != "none" || !p.Insecure {
+			return nil, errors.New("HTTP requires --auth none and --insecure")
+		}
+		port = ":80"
+	default:
+		return nil, errors.New("expected an HTTP or HTTPS installation URL")
+	}
+	u.Host = strings.TrimSuffix(strings.ToLower(u.Host), port)
 	u.Path = strings.TrimRight(u.Path, "/")
 	u.RawPath = strings.TrimRight(u.RawPath, "/")
-	return u.String(), nil
+	return u, nil
 }
 
 // Store serializes read-modify-write transactions across CLI processes.
@@ -122,9 +160,9 @@ func (s *Store) Read() (Config, error) {
 		}
 	}
 	for name, p := range c.Contexts {
-		normalized, err := Normalize(p.URL)
-		if ValidateName(name) != nil || err != nil || normalized != p.URL ||
-			!validName.MatchString(p.Auth) || !validName.MatchString(p.Provider) {
+		normalized, err := p.InstallationURL()
+		if ValidateName(name) != nil || err != nil || normalized.String() != p.URL ||
+			(p.Auth == "none" && p.Credential != "") {
 			return Config{}, invalid
 		}
 	}

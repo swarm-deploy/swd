@@ -9,17 +9,40 @@ go build -o swd ./cmd/swd
 
 ## Connect
 
-Replace the example URLs with your HTTPS installations. The reverse proxy must support [Pomerium Programmatic Access](https://www.pomerium.com/docs/internals/programmatic-access) and allow redirects to `127.0.0.1`. The browser and CLI must share the same loopback interface. Complete sign-in within three minutes.
+### Without client credentials
+
+Use `--auth none` when the installation is open or a proxy already recognizes your device. This mode skips browser sign-in and needs no OS credential store. Omit `--provider`.
+
+```sh
+./swd login --context lab --auth none https://lab.example.org/swarm
+./swd login --context home --auth none --insecure http://swarm.home.lan
+./swd sync --context home
+```
+
+HTTPS is the default. For plaintext HTTP, supply both `--auth none` and `--insecure`. Only use HTTP on a trusted network. Anyone on the network path can read or modify requests and responses, including chats. The flag never disables TLS certificate verification.
+
+The context remembers the HTTP setting for sync, Assistant, ACP and `swd login --context home`. When supplying an HTTP URL again, include `--insecure` again. If the server requires authentication, check proxy access from this device or configure a supported provider. The CLI does not follow login redirects.
+
+### With Pomerium
+
+Use an HTTPS installation with [Pomerium Programmatic Access](https://www.pomerium.com/docs/internals/programmatic-access) and allow redirects to `127.0.0.1`. The browser and CLI must share the same loopback interface. Complete sign-in within three minutes. Unlock macOS Keychain or Linux Secret Service to store the token.
 
 ```sh
 ./swd login --context prod --auth reverseProxy --provider pomerium https://prod.example.org/swarm
 ./swd login --context stage --auth reverseProxy --provider pomerium https://stage.example.org/swarm
+```
+
+### Select a context
+
+Login verifies access to Assistant before saving the connection. The first login sets the default. A single `--context` overrides it for one invocation.
+
+```sh
 ./swd context list
 ./swd context use prod
 ./swd context current
 ```
 
-The first login sets the default. A single `--context` overrides it for one invocation. Login verifies access to Assistant before saving credentials in macOS Keychain or Linux Secret Service. An unlocked credential store is required. Settings and each login's last chat ID live in `~/.config/swd/config.yaml` or `$XDG_CONFIG_HOME/swd/config.yaml`. History stays on the server.
+Settings and each login's last chat ID live in `~/.config/swd/config.yaml` or `$XDG_CONFIG_HOME/swd/config.yaml`. History stays on the server.
 
 ## Trigger a GitOps sync
 
@@ -61,7 +84,7 @@ One question prints the final Markdown answer to stdout and diagnostics to stder
 
 ## Use Assistant in an ACP client
 
-Put the same `swd` binary on the client's `PATH` or use its absolute path. Sign in from a terminal on the machine that runs the agent. For an existing profile, `swd login --context stage` renews access. For a first login, supply the installation URL and provider.
+Put the same `swd` binary on the client's `PATH` or use its absolute path. Sign in from a terminal on the machine that runs the agent. For an existing profile, `swd login --context stage` renews access. For a first login, [connect](#connect) with the appropriate authentication mode.
 
 ```sh
 swd login --context stage --auth reverseProxy --provider pomerium https://stage.example.org/swarm
@@ -110,4 +133,4 @@ Prompts accept text and resource links. The link's name and URI are sent as text
 ./swd login --context stage
 ```
 
-Logout removes only that context's local credentials and last chat ID. It keeps the connection settings and browser SSO. A successful replacement login also clears that context's last chat ID.
+Logout removes only that context's local credentials and last chat ID. It keeps the connection settings and browser SSO. With `--auth none`, logout clears the last chat ID and the connection remains usable. A successful replacement login also clears that context's last chat ID.

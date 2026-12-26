@@ -1,4 +1,3 @@
-// Package auth owns reverse proxy login and credential attachment.
 package auth
 
 import (
@@ -15,8 +14,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-
-	"github.com/swarm-deploy/swd/internal/config"
 )
 
 // Browser opens the provider's sign-in page.
@@ -37,52 +34,7 @@ func (SystemBrowser) Open(ctx context.Context, address string) error {
 	return exec.CommandContext(ctx, opener, address).Run()
 }
 
-// Validate rejects unsupported combinations before any network access.
-func Validate(p config.Profile) error {
-	if p.Auth != "reverseProxy" || p.Provider != "pomerium" {
-		return errors.New("specify --auth reverseProxy --provider pomerium")
-	}
-	return nil
-}
-
-// Client creates a cookie-free, non-redirecting client for one profile.
-func Client(transport http.RoundTripper, p config.Profile, token string) (*http.Client, error) {
-	if err := Validate(p); err != nil {
-		return nil, err
-	}
-	base, err := url.Parse(p.URL)
-	if err != nil || base.Scheme != "https" || base.Host == "" {
-		return nil, errors.New("invalid installation URL")
-	}
-	return client(&pomeriumTransport{transport, base, token}), nil
-}
-
-func client(t http.RoundTripper) *http.Client {
-	return &http.Client{Transport: t, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-}
-
-type pomeriumTransport struct {
-	transport http.RoundTripper
-	base      *url.URL
-	token     string
-}
-
-func (p *pomeriumTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Scheme != p.base.Scheme || r.URL.Host != p.base.Host || r.Host != p.base.Host ||
-		!strings.HasPrefix(r.URL.EscapedPath(), p.base.EscapedPath()+"/api/") {
-		return nil, errors.New("request outside installation")
-	}
-	req := r.Clone(r.Context())
-	req.Header.Del("Cookie")
-	req.Header.Set("Authorization", "Pomerium "+p.token)
-	return p.transport.RoundTrip(req)
-}
-
-// Login runs Pomerium Programmatic Access with a single-use loopback callback.
-func Login(ctx context.Context, t http.RoundTripper, b Browser, p config.Profile) (string, error) {
-	if err := Validate(p); err != nil {
-		return "", err
-	}
+func pomeriumLogin(ctx context.Context, t http.RoundTripper, b Browser, root string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	ln, err := new(net.ListenConfig).Listen(ctx, "tcp4", "127.0.0.1:0")
@@ -102,7 +54,7 @@ func Login(ctx context.Context, t http.RoundTripper, b Browser, p config.Profile
 	stopped := make(chan struct{})
 	go func() { defer close(stopped); _ = srv.Serve(ln) }()
 	defer func() { _ = srv.Close(); <-stopped }()
-	address, err := signInURL(ctx, client(t), p.URL, callback.String())
+	address, err := signInURL(ctx, client(t), root, callback.String())
 	if err != nil {
 		return "", err
 	}

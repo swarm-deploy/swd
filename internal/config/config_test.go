@@ -12,13 +12,30 @@ import (
 
 func TestInstallationURL(t *testing.T) {
 	for _, raw := range []string{"http://host", "/relative", "https://u:p@host", "https://host/?", "https://host/#", "https://host?key=value", "https://host/#x", "https://:443", "https://host/path%0a"} {
-		_, err := Normalize(raw)
+		_, err := (Profile{URL: raw, Auth: "none"}).InstallationURL()
 		assert.Error(t, err, raw)
 	}
 	for _, raw := range []string{"https://HOST:443/a/b/", "https://host/a/b"} {
-		base, err := Normalize(raw)
+		base, err := (Profile{URL: raw, Auth: "none"}).InstallationURL()
 		require.NoError(t, err)
-		assert.Equal(t, "https://host/a/b", base)
+		assert.Equal(t, "https://host/a/b", base.String())
+	}
+}
+
+func TestHTTPInstallationURL(t *testing.T) {
+	for _, tt := range []struct{ raw, want string }{
+		{"http://HOST:80/a/", "http://host/a"},
+		{"http://192.168.1.100:8080/", "http://192.168.1.100:8080"},
+		{"http://[::1]:443/", "http://[::1]:443"},
+		{"https://host:80", "https://host:80"},
+	} {
+		base, err := (Profile{URL: tt.raw, Auth: "none", Insecure: true}).InstallationURL()
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, base.String())
+	}
+	for _, raw := range []string{"ftp://host", "http://user:pass@host", "http://host/?x", "http://host/#x"} {
+		_, err := (Profile{URL: raw, Auth: "none", Insecure: true}).InstallationURL()
+		assert.Error(t, err, raw)
 	}
 }
 

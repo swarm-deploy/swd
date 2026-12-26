@@ -56,7 +56,11 @@ func (a App) listContexts(_ context.Context, cmd *cli.Command) error {
 		if n == cfg.Current {
 			marker = "*"
 		}
-		if _, err := fmt.Fprintf(cmd.Writer, "%s %s\t%s\t%s/%s\n", marker, n, p.URL, p.Auth, p.Provider); err != nil {
+		mode := p.Auth
+		if p.Provider != "" {
+			mode += "/" + p.Provider
+		}
+		if _, err := fmt.Fprintf(cmd.Writer, "%s %s\t%s\t%s\n", marker, n, p.URL, mode); err != nil {
 			return err
 		}
 	}
