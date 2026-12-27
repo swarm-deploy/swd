@@ -73,6 +73,9 @@ func TestLoginTransportPolicy(t *testing.T) {
 		hint  string
 	}{
 		{[]string{"--auth", "none"}, "--insecure"},
+		{[]string{"--auth", "cookie"}, "HTTP requires"},
+		{[]string{"--auth", "cookie", "--insecure"}, "--auth none"},
+		{[]string{"--auth", "cookie", "--provider", "pomerium"}, "--provider"},
 		{[]string{"--auth", "none", "--insecure", "--provider", "pomerium"}, "--provider"},
 		{[]string{"--auth", "reverseProxy", "--provider", "pomerium", "--insecure"}, "--auth none"},
 		{[]string{"--insecure"}, "--auth"},

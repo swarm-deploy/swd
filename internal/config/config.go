@@ -79,19 +79,19 @@ func ValidateName(name string) error {
 
 func (p Profile) validateAuth() error {
 	switch p.Auth {
-	case "none":
+	case "none", "cookie":
 		if p.Provider != "" {
-			return errors.New("--auth none does not accept --provider")
+			return errors.New("--provider requires --auth reverseProxy")
 		}
 	case "reverseProxy":
 		if p.Provider != "pomerium" {
 			return errors.New("specify --provider pomerium for --auth reverseProxy")
 		}
-		if p.Insecure {
-			return errors.New("--insecure requires --auth none")
-		}
 	default:
-		return errors.New("specify --auth none or --auth reverseProxy")
+		return errors.New("specify --auth none, --auth cookie or --auth reverseProxy")
+	}
+	if p.Auth != "none" && p.Insecure {
+		return errors.New("--insecure requires --auth none")
 	}
 	return nil
 }

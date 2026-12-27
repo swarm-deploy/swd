@@ -60,7 +60,7 @@ func remove(name string, p config.Profile) error {
 }
 
 // Login verifies access before replacing the saved connection.
-func (m *Manager) Login(ctx context.Context, name string, p config.Profile) error {
+func (m *Manager) Login(ctx context.Context, name string, p config.Profile, readSecret auth.ReadSecret) error {
 	if err := config.ValidateName(name); err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (m *Manager) Login(ctx context.Context, name string, p config.Profile) erro
 		return err
 	}
 	p.URL = root.String()
-	token, err := auth.Login(ctx, m.transport, m.browser, p)
+	token, err := auth.Login(ctx, m.transport, m.browser, p, readSecret)
 	if err != nil {
 		return err
 	}

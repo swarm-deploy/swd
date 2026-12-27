@@ -18,10 +18,10 @@ func (a App) loginCommand() *cli.Command {
 		Name:        "login",
 		Usage:       "Verify and save a connection",
 		ArgsUsage:   "[URL]",
-		Description: "Use --auth none for direct access or --auth reverseProxy --provider pomerium for browser sign-in. HTTPS is required unless you explicitly allow HTTP. To reconnect, pass just --context NAME.",
+		Description: "Use --auth none for direct access, --auth cookie to enter one or more session cookies (name=value; name2=value2) on stdin, or --auth reverseProxy --provider pomerium for browser sign-in. Credentials require HTTPS. To reconnect, pass just --context NAME.",
 		Flags: []cli.Flag{
 			name,
-			&cli.StringFlag{Name: "auth", Usage: "Authentication mode (none or reverseProxy)"},
+			&cli.StringFlag{Name: "auth", Usage: "Authentication mode (none, cookie or reverseProxy)"},
 			&cli.StringFlag{Name: "provider", Usage: "Login provider for reverseProxy (pomerium)"},
 			&cli.BoolFlag{Name: "insecure", Usage: "Allow plaintext HTTP with --auth none (TLS certificates are still verified)", OnlyOnce: true, HideDefault: true},
 		},
@@ -63,7 +63,7 @@ func (a App) login(ctx context.Context, cmd *cli.Command) error {
 	}
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 	defer cancel()
-	if err = a.sessions.Login(ctx, name, p); err != nil {
+	if err = a.sessions.Login(ctx, name, p, a.readSecret); err != nil {
 		return err
 	}
 	message := "Signed in to"
