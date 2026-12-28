@@ -1,6 +1,6 @@
 # swd
 
-Trigger a GitOps sync or use swarm-deploy Assistant from a terminal or script. You can also use Assistant through an ACP client. Build on macOS or Linux with Go 1.27.5 or later.
+Inspect deployments and live services, trigger a GitOps sync or use swarm-deploy Assistant from a terminal or script. You can also use Assistant through an ACP client. Build on macOS or Linux with Go 1.27.5 or later.
 
 ```sh
 go build -o swd ./cmd/swd
@@ -21,7 +21,7 @@ Use `--auth none` when the installation is open or a proxy already recognizes yo
 
 HTTPS is the default. For plaintext HTTP, supply both `--auth none` and `--insecure`. Only use HTTP on a trusted network. Anyone on the network path can read or modify requests and responses, including chats. The flag never disables TLS certificate verification.
 
-The context remembers the HTTP setting for sync, Assistant, ACP and `swd login --context home`. When supplying an HTTP URL again, include `--insecure` again. If the server requires authentication, check proxy access from this device or configure a supported provider. The CLI does not follow login redirects.
+The context remembers the HTTP setting for deployments, services, sync, Assistant, ACP and `swd login --context home`. When supplying an HTTP URL again, include `--insecure` again. If the server requires authentication, check proxy access from this device or configure a supported provider. The CLI does not follow login redirects.
 
 ### With Pomerium
 
@@ -52,6 +52,42 @@ Settings and each login's last chat ID live in `~/.config/swd/config.yaml` or `$
 ```
 
 The command requests a sync for the entire selected installation. It exits with status 0 once the server confirms the request was queued. Deployments may still be pending. A rejected request (`queued: false`) or other error writes a diagnostic to stderr and returns status 1. Ctrl+C stops waiting and returns 130. The server may still process the request.
+
+## Inspect deployments
+
+```sh
+./swd deployment ls --context prod
+./swd deployment list --stack backend --service api --limit 30
+./swd deployment show "$DEPLOYMENT_ID"
+./swd deployment show --latest --stack backend --watch
+```
+
+The list shows the newest 20 deployments by default. Set `--limit` from 1 to 100. Use the exact stack name and the service name within the stack. A service matches if any attempt targeted it.
+
+Copy a full ID from the list to inspect stages, changes, attempts, init jobs, skipped services and diagnostics. With `--latest`, each refresh selects the newest deployment matching the optional stack and service filters. Use an ID to keep watching the same deployment. An empty list is valid. Asking for the latest deployment with no matches returns an error.
+
+## Inspect live services
+
+```sh
+./swd service ls
+./swd service list --node "$NODE_ID"
+./swd service ls --stack backend --under-replicated
+./swd service ps backend_api --watch
+./swd service show backend_api
+./swd service show backend_api -o json
+```
+
+The list reads Swarm through the server, including services outside GitOps. Replicas are running/desired counts for the whole service. The node filter selects services with tasks on that node. `--under-replicated` selects replicated and global services with fewer running than desired tasks. Jobs and services scaled to zero are excluded from this filter.
+
+Use the full Docker name from the list or a service ID with `ps` and `show`. The task list includes current and recent tasks retained by Realtime. A rejected task may already have a running replacement.
+
+`show` combines the live service and tasks with catalog sync status and the latest deployment targeting that service. These are separate reads. A successful deployment can be followed by a replica failure. The image comes from the current service spec and may differ from individual tasks during an update. Standalone services skip catalog and history lookups.
+
+## Output and watching
+
+All deployment and service commands accept `--context NAME`. Tables are the default. Use `--no-trunc` for full values or `-o json` (`--output json`) for a JSON object with unshortened fields. List objects contain `deployments`, `services` or `tasks`. Service details include `service`, `tasks`, `gitops` and `last_deployment`. Missing catalog and history entries are JSON null. Deployment output omits raw configuration YAML and redacted change values.
+
+`-w` (`--watch`) refreshes three seconds after each snapshot until interrupted or a request fails. Interactive tables redraw in place. Redirected output appends snapshots. JSON mode emits one object per line. A completed read returns 0 even when it reports a failed deployment. Errors go to stderr and return 1. Ctrl+C returns 130.
 
 ## Chat
 

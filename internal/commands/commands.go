@@ -57,6 +57,8 @@ func (a App) rootCommand() *cli.Command {
 			a.logoutCommand(),
 			a.contextCommand(),
 			a.syncCommand(),
+			a.deploymentCommand(),
+			a.serviceCommand(),
 			a.assistantCommand(),
 		},
 		// Keep process exit and diagnostics in Run. Parser errors can include raw input.
