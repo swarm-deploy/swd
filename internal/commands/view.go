@@ -54,6 +54,9 @@ func view[T any](a App, fetch func(context.Context, *session.Session, *cli.Comma
 		}
 		ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 		defer stop()
+		// Restore the default interrupt action on cancellation, even if stdout is blocked.
+		unregister := context.AfterFunc(ctx, stop)
+		defer unregister()
 		watch := cmd.Bool("watch")
 		for {
 			result, err := fetch(ctx, s, cmd)

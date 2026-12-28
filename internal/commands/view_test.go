@@ -219,3 +219,101 @@ func TestWatchRefreshesLatest(t *testing.T) {
 	assert.Contains(t, diag.String(), "HTTP 503")
 	assert.NotContains(t, diag.String(), "PRIVATE")
 }
+
+func TestServiceShowCatalogIdentity(t *testing.T) {
+	const fallback = `{"docker_id":"","full_name":"","stack":"backend","name":"api","managed":true,"sync_status":"OutOfSync","sync_error":"spec mismatch"}`
+	for _, tt := range []struct {
+		name, entries, want string
+	}{
+		{"unavailable inspection", fallback, "OutOfSync"},
+		{"prefer exact ID", fallback + `,{"docker_id":"svc1","sync_status":"Synced"}`, "Synced"},
+		{"prefer full name", `{"docker_id":"","full_name":"backend_api","sync_status":"Synced"},` + fallback, "Synced"},
+		{"different service", `{"docker_id":"","full_name":"","stack":"backend","name":"worker","sync_status":"Synced"}`, ""},
+		{"different stack", `{"docker_id":"","full_name":"","stack":"other","name":"api","sync_status":"Synced"}`, ""},
+		{"different ID", `{"docker_id":"old","full_name":"backend_api","stack":"backend","name":"api","sync_status":"Synced"}`, ""},
+		{"different full name", `{"docker_id":"","full_name":"backend_old","stack":"backend","name":"api","sync_status":"Synced"}`, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := viewApp(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.RequestURI() {
+				case "/lab/swarm/api/v1/swarm/services":
+					fmt.Fprint(w, liveServices)
+				case "/lab/swarm/api/v1/swarm/services/svc1/tasks":
+					fmt.Fprint(w, `{"tasks":[]}`)
+				case "/lab/swarm/api/v1/services?stack=backend":
+					fmt.Fprint(w, `{"services":[`+tt.entries+`]}`)
+				case "/lab/swarm/api/v1/stacks/backend/services/api/deployments?limit=1":
+					fmt.Fprint(w, `{"deployments":[]}`)
+				default:
+					t.Errorf("unexpected request %s", r.URL)
+				}
+			})
+			out, _ := invoke(t, a, 0, "service", "show", "backend_api", "-o", "json")
+			var detail struct {
+				GitOps *struct {
+					Sync    string `json:"sync_status"`
+					Managed bool
+					Error   string `json:"sync_error"`
+				}
+			}
+			require.NoError(t, json.Unmarshal([]byte(out), &detail))
+			if tt.want == "" {
+				assert.Nil(t, detail.GitOps)
+				return
+			}
+			require.NotNil(t, detail.GitOps)
+			assert.Equal(t, tt.want, detail.GitOps.Sync)
+			if tt.entries == fallback {
+				assert.True(t, detail.GitOps.Managed)
+				assert.Equal(t, "spec mismatch", detail.GitOps.Error)
+				out, _ = invoke(t, a, 0, "service", "show", "backend_api")
+				assert.Contains(t, out, "OutOfSync")
+				assert.Contains(t, out, "spec mismatch")
+			}
+		})
+	}
+}
+
+func TestServiceRejectsInvalidReplicaCountsBeforeFiltering(t *testing.T) {
+	for _, counts := range []string{
+		`null`, `{}`, `{"running":2}`, `{"desired":3}`,
+		`{"running":null,"desired":3}`, `{"running":2,"desired":null}`,
+		`{"running":-1,"desired":3}`, `{"running":2,"desired":-1}`,
+	} {
+		t.Run(counts, func(t *testing.T) {
+			a := viewApp(t, func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprint(w, strings.Replace(liveServices, `{"running":2,"desired":3}`, counts, 1))
+			})
+			out, diag := invoke(t, a, 1, "service", "ls", "--under-replicated", "-o", "json")
+			assert.Empty(t, out)
+			assert.Contains(t, diag, "invalid Swarm service")
+		})
+	}
+}
+
+func TestDeploymentChangeEmptyValues(t *testing.T) {
+	a := viewApp(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{`+deploymentFields+`,"diff_available":true,"attempts":[],"changes":[
+			{"operation":"changed","before":"debug","after":""},
+			{"operation":"added","after":""},
+			{"operation":"removed","before":""},
+			{"operation":"changed","redacted":true,"before":"PRIVATE","after":""}
+		]}`)
+	})
+	out, _ := invoke(t, a, 0, "deployment", "show", deploymentID, "-o", "json")
+	var detail struct{ Changes []map[string]any }
+	require.NoError(t, json.Unmarshal([]byte(out), &detail))
+	require.Len(t, detail.Changes, 4)
+	assert.Equal(t, "", detail.Changes[0]["after"])
+	assert.NotContains(t, detail.Changes[1], "before")
+	assert.Equal(t, "", detail.Changes[1]["after"])
+	assert.Equal(t, "", detail.Changes[2]["before"])
+	assert.NotContains(t, detail.Changes[2], "after")
+	assert.NotContains(t, detail.Changes[3], "before")
+	assert.NotContains(t, detail.Changes[3], "after")
+	out, _ = invoke(t, a, 0, "deployment", "show", deploymentID)
+	assert.Contains(t, out, `debug → ""`)
+	assert.Contains(t, out, `- → ""`)
+	assert.Contains(t, out, `"" → -`)
+	assert.Contains(t, out, `[redacted]`)
+}

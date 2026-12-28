@@ -54,7 +54,7 @@ func (a App) serviceCommand() *cli.Command {
 }
 
 func replicas(v session.Service) string {
-	return fmt.Sprintf("%d/%d", v.Replicas.Running, v.Replicas.Desired)
+	return fmt.Sprintf("%d/%d", *v.Replicas.Running, *v.Replicas.Desired)
 }
 
 func renderServices(t *table, list session.ServiceList) {

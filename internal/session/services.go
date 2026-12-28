@@ -20,9 +20,9 @@ type Service struct {
 	Cron       bool      `json:"cron"`                          // Whether the service has a cron schedule.
 	UpdatedAt  time.Time `json:"updated_at"`                    // Last spec update.
 	Configured *int64    `json:"configured_replicas,omitempty"` // Configured count for replicated services.
-	Replicas   *struct {
-		Running int64 `json:"running"` // Currently running tasks.
-		Desired int64 `json:"desired"` // Desired task count reported by Swarm.
+	Replicas   struct {
+		Running *int64 `json:"running"` // Currently running tasks.
+		Desired *int64 `json:"desired"` // Desired task count reported by Swarm.
 	} `json:"replicas"` // Live counts.
 }
 
@@ -45,8 +45,12 @@ func (s *Session) Services(ctx context.Context, stack, node string, underReplica
 		return list, errors.New("invalid Swarm services response")
 	}
 	for _, v := range list.Services {
-		if !validSegment(v.ID) || v.FullName == "" || v.Mode == "" || v.Replicas == nil {
+		if !validSegment(v.ID) || v.FullName == "" || v.Mode == "" {
 			return list, errors.New("invalid Swarm service")
+		}
+		r := v.Replicas
+		if r.Running == nil || r.Desired == nil || *r.Running < 0 || *r.Desired < 0 {
+			return list, errors.New("invalid Swarm service replica counts")
 		}
 	}
 	list.Services = slices.DeleteFunc(list.Services, func(v Service) bool {
@@ -54,7 +58,7 @@ func (s *Session) Services(ctx context.Context, stack, node string, underReplica
 			return true
 		}
 		regular := v.Mode == "replicated" || v.Mode == "global"
-		return underReplicated && (!regular || v.Replicas.Running >= v.Replicas.Desired)
+		return underReplicated && (!regular || *v.Replicas.Running >= *v.Replicas.Desired)
 	})
 	slices.SortFunc(list.Services, func(a, b Service) int { return strings.Compare(a.FullName, b.FullName) })
 	return list, nil
@@ -153,7 +157,11 @@ func (s *Session) Service(ctx context.Context, name string) (ServiceDetails, err
 	}
 
 	var catalog struct {
-		Services []CatalogState `json:"services"`
+		Services []struct {
+			CatalogState
+			Stack string `json:"stack"`
+			Name  string `json:"name"`
+		} `json:"services"`
 	}
 	if err := s.readJSON(ctx, "service catalog", "services", url.Values{"stack": {v.Stack}}, &catalog); err != nil {
 		return detail, err
@@ -163,11 +171,16 @@ func (s *Session) Service(ctx context.Context, name string) (ServiceDetails, err
 	}
 	for _, item := range catalog.Services {
 		if item.DockerID == v.ID {
-			detail.GitOps = &item
+			detail.GitOps = &item.CatalogState
 			break
 		}
-		if item.DockerID == "" && item.FullName == v.FullName {
-			detail.GitOps = &item
+		if item.DockerID != "" {
+			continue
+		}
+		// A failed Docker inspection leaves only the catalog's stack and service name.
+		byStackAndName := item.FullName == "" && item.Stack == v.Stack && item.Name == v.Name
+		if item.FullName == v.FullName || (detail.GitOps == nil && byStackAndName) {
+			detail.GitOps = &item.CatalogState
 		}
 	}
 	var history struct {

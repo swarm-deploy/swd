@@ -85,9 +85,9 @@ Use the full Docker name from the list or a service ID with `ps` and `show`. The
 
 ## Output and watching
 
-All deployment and service commands accept `--context NAME`. Tables are the default. Use `--no-trunc` for full values or `-o json` (`--output json`) for a JSON object with unshortened fields. List objects contain `deployments`, `services` or `tasks`. Service details include `service`, `tasks`, `gitops` and `last_deployment`. Missing catalog and history entries are JSON null. Deployment output omits raw configuration YAML and redacted change values.
+All deployment and service commands accept `--context NAME`. Tables are the default. Use `--no-trunc` for full values or `-o json` (`--output json`) for a JSON object with unshortened fields. List objects contain `deployments`, `services` or `tasks`. Service details include `service`, `tasks`, `gitops` and `last_deployment`. Missing catalog and history entries are JSON null. Deployment output omits raw configuration YAML and redacted change values. For public changes, an empty string appears as `""`. A missing value appears as `-` in the table and is omitted from JSON.
 
-`-w` (`--watch`) refreshes three seconds after each snapshot until interrupted or a request fails. Interactive tables redraw in place. Redirected output appends snapshots. JSON mode emits one object per line. A completed read returns 0 even when it reports a failed deployment. Errors go to stderr and return 1. Ctrl+C returns 130.
+`-w` (`--watch`) refreshes three seconds after each snapshot until interrupted or a request fails. Interactive tables redraw in place. Redirected output appends snapshots. JSON mode emits one object per line. A completed read returns 0 even when it reports a failed deployment. Errors go to stderr and return 1. Ctrl+C returns 130. If a pipe stops reading and blocks output, press Ctrl+C again to force termination.
 
 ## Chat
 

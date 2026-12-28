@@ -67,6 +67,16 @@ func renderDeployments(t *table, page session.DeploymentList) {
 	}
 }
 
+func (t *table) changeValue(value *string) string {
+	if value == nil {
+		return "-"
+	}
+	if *value == "" {
+		return `""`
+	}
+	return t.clip(*value, 50)
+}
+
 func renderDeployment(t *table, d session.Deployment) {
 	t.row("Deployment", d.ID)
 	t.row("Stack", d.Stack)
@@ -96,9 +106,9 @@ func renderDeployment(t *table, d session.Deployment) {
 		t.row("None")
 	default:
 		for _, c := range d.Changes {
-			values := t.clip(c.Before, 50) + " → " + t.clip(c.After, 50)
-			if c.Redacted {
-				values = "[redacted]"
+			values := "[redacted]"
+			if !c.Redacted {
+				values = t.changeValue(c.Before) + " → " + t.changeValue(c.After)
 			}
 			t.row(c.Operation, c.Type+" "+c.Name+"."+c.Field, values)
 		}

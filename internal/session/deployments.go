@@ -67,13 +67,13 @@ type Deployment struct {
 
 // Change describes one field in the server's structured diff.
 type Change struct {
-	Type      string `json:"resourceType"`     // Resource kind.
-	Name      string `json:"resourceName"`     // Resource name.
-	Field     string `json:"field"`            // Changed field.
-	Operation string `json:"operation"`        // Added, changed or removed.
-	Redacted  bool   `json:"redacted"`         // Whether values must be suppressed.
-	Before    string `json:"before,omitempty"` // Previous public value.
-	After     string `json:"after,omitempty"`  // New public value.
+	Type      string  `json:"resourceType"`     // Resource kind.
+	Name      string  `json:"resourceName"`     // Resource name.
+	Field     string  `json:"field"`            // Changed field.
+	Operation string  `json:"operation"`        // Added, changed or removed.
+	Redacted  bool    `json:"redacted"`         // Whether values must be suppressed.
+	Before    *string `json:"before,omitempty"` // Previous public value.
+	After     *string `json:"after,omitempty"`  // New public value.
 }
 
 // Attempt is one execution of a deployment.
@@ -118,7 +118,7 @@ func (s *Session) Deployment(ctx context.Context, id, stack, service string) (De
 	}
 	for i, change := range d.Changes {
 		if change.Redacted {
-			d.Changes[i].Before, d.Changes[i].After = "", ""
+			d.Changes[i].Before, d.Changes[i].After = nil, nil
 		}
 	}
 	return d, nil
