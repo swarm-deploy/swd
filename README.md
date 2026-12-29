@@ -23,6 +23,18 @@ HTTPS is the default. For plaintext HTTP, supply both `--auth none` and `--insec
 
 The context remembers the HTTP setting for deployments, services, sync, Assistant, ACP and `swd login --context home`. When supplying an HTTP URL again, include `--insecure` again. If the server requires authentication, check proxy access from this device or configure a supported provider. The CLI does not follow login redirects.
 
+### With session cookies
+
+Use `--auth cookie` if your proxy accepts an existing browser session over HTTPS.
+
+```sh
+./swd login --context home --auth cookie https://home.example.org/swarm
+```
+
+At the hidden prompt, enter only the required session cookies on one line. For a single cookie, enter `session=VALUE`. For a split session, enter all parts in order, for example `session_0=FIRST; session_1=SECOND`. Omit the `Cookie:` prefix and any `Set-Cookie` attributes. A password manager can also pipe the line to stdin. Keep session values out of command arguments and shell history.
+
+After verifying access, `swd` saves the cookies together in macOS Keychain or Linux Secret Service. It sends them only to the configured installation's HTTPS API. The session itself may grant wider access. The CLI ignores `Set-Cookie` responses and does not refresh cookies. When the session expires, run `./swd login --context home` and enter the new values.
+
 ### With Pomerium
 
 Use an HTTPS installation with [Pomerium Programmatic Access](https://www.pomerium.com/docs/internals/programmatic-access) and allow redirects to `127.0.0.1`. The browser and CLI must share the same loopback interface. Complete sign-in within three minutes. Unlock macOS Keychain or Linux Secret Service to store the token.

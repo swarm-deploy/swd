@@ -32,7 +32,7 @@ func TestLoginValidation(t *testing.T) {
 				fmt.Fprintf(w, tt.template+"&sig=PRIVATE", r.URL.RawQuery)
 			}))
 			defer s.Close()
-			_, err := Login(t.Context(), s.Client().Transport, authtest.NewMockBrowser(gomock.NewController(t)), config.Profile{URL: s.URL, Auth: "reverseProxy", Provider: "pomerium"})
+			_, err := Login(t.Context(), s.Client().Transport, authtest.NewMockBrowser(gomock.NewController(t)), config.Profile{URL: s.URL, Auth: "reverseProxy", Provider: "pomerium"}, nil)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), "PRIVATE")
 		})
@@ -79,7 +79,7 @@ func TestTimeoutAndBrowserFailure(t *testing.T) {
 			callback = u.Query().Get("pomerium_redirect_uri")
 			return failure
 		})
-		_, err := Login(ctx, s.Client().Transport, b, config.Profile{URL: s.URL, Auth: "reverseProxy", Provider: "pomerium"})
+		_, err := Login(ctx, s.Client().Transport, b, config.Profile{URL: s.URL, Auth: "reverseProxy", Provider: "pomerium"}, nil)
 		cancel()
 		require.Error(t, err)
 		if failure == nil {
